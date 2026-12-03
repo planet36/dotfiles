@@ -89,7 +89,13 @@ circqueue_free(circqueue* cq)
     cq->num_elems = 0;
 }
 
-// automatically deallocate circqueue
+/// declare a queue that is freed when \a varname leaves scope
+/**
+* Do not return the queue, and do not copy it into another variable that is freed on
+* leaving scope.  The copy shares \c buf, which is then used after it is freed or freed
+* twice.  A queue meant to outlive its scope comes from circqueue_init and is freed by
+* hand with circqueue_free.
+*/
 #define circqueue(varname, max_num_elems, type)          \
     circqueue varname [[gnu::cleanup(circqueue_free)]] = \
         circqueue_init(max_num_elems, sizeof(type));
