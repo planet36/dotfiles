@@ -16,7 +16,6 @@
 #include <array>
 #include <concepts>
 #include <cstddef>
-#include <functional>
 #include <mutex>
 #include <optional>
 #include <shared_mutex>
@@ -42,9 +41,9 @@ struct circqueue_stale_info
 
 /// Thread-safe circular queue that uses a std::shared_mutex
 /**
-* \note \c for_each, \c all_of, \c any_of, and \c none_of call their function argument
-* while holding a shared lock.  That function must not call a member of the same queue
-* other than \c max_size.  A call to \c push, \c pop, or \c reset deadlocks.
+* \note \c all_of, \c any_of, and \c none_of call their predicate argument while holding
+* a shared lock.  That predicate must not call a member of the same queue other than
+* \c max_size.  A call to \c push, \c pop, or \c reset deadlocks.
 */
 template <typename T, size_t N>
 requires std::default_initializable<T> && std::movable<T> && (N >= 1)
@@ -224,22 +223,6 @@ public:
         tail = 0;
         head = 0;
         size = 0;
-    }
-
-    void for_each(const std::function<void(const T&)>& f) const
-    {
-        std::shared_lock lock{mtx};
-
-        if (is_empty())
-            return;
-
-        size_t i = head;
-
-        do
-        {
-            f(buf[i]);
-        }
-        while (next(i));
     }
 
     // https://en.cppreference.com/w/cpp/algorithm/all_any_none_of
