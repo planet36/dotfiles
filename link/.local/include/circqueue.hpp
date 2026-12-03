@@ -230,41 +230,13 @@ public:
     /// check if unary predicate \a f returns \c true for all elements
     bool all_of(const unary_predicate_wrapper<const T&>& f) const
     {
-        std::shared_lock lock{mtx};
-
-        if (is_empty())
-            return true;
-
-        size_t i = head;
-
-        do
-        {
-            if (!f(buf[i]))
-                return false;
-        }
-        while (next(i));
-
-        return true;
+        return none_of([&f](const T& x){ return !f(x); });
     }
 
     /// check if unary predicate \a f returns \c true for at least one element
     bool any_of(const unary_predicate_wrapper<const T&>& f) const
     {
-        std::shared_lock lock{mtx};
-
-        if (is_empty())
-            return false;
-
-        size_t i = head;
-
-        do
-        {
-            if (f(buf[i]))
-                return true;
-        }
-        while (next(i));
-
-        return false;
+        return !none_of(f);
     }
 
     /// check if unary predicate \a f returns \c true for no elements
