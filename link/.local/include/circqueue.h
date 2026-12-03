@@ -79,7 +79,7 @@ static inline void
 circqueue_free(circqueue* cq)
 {
     if (cq->buf != nullptr)
-        (void)memset(cq->buf, 0, cq->max_num_elems * cq->sizeof_elem);
+        (void)memset_explicit(cq->buf, 0, cq->max_num_elems * cq->sizeof_elem);
     free(cq->buf);
     cq->buf = nullptr;
     cq->max_num_elems = 0;
