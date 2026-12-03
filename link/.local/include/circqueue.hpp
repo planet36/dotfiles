@@ -14,6 +14,7 @@
 #include "unary_predicate_wrapper.hpp"
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <functional>
 #include <mutex>
@@ -46,10 +47,9 @@ struct circqueue_stale_info
 * other than \c max_size.  A call to \c push, \c pop, or \c reset deadlocks.
 */
 template <typename T, size_t N>
+requires std::default_initializable<T> && std::movable<T> && (N >= 1)
 class circqueue
 {
-    static_assert(N >= 1);
-
 private:
     size_t head = 0; // remove from the front (head)
     size_t tail = 0; // add to the back (tail)
@@ -192,6 +192,7 @@ public:
 
     /// get the value at the front
     std::optional<T> front() const
+    requires std::copy_constructible<T>
     {
         std::shared_lock lock{mtx};
 
@@ -203,6 +204,7 @@ public:
 
     /// get the value at the back
     std::optional<T> back() const
+    requires std::copy_constructible<T>
     {
         std::shared_lock lock{mtx};
 
@@ -304,6 +306,7 @@ public:
 
     /// get a copy of the circular queue as a \c std::vector
     std::vector<T> as_vector() const
+    requires std::copy_constructible<T>
     {
         std::shared_lock lock{mtx};
 
