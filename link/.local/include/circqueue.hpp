@@ -28,6 +28,16 @@ enum class PUSH_RESULT
     PUSHED_AND_SIZE_INCREASED,
 };
 
+/// Snapshot of a circqueue's state, which might be stale before the caller uses it
+struct circqueue_stale_info
+{
+    size_t head;
+    size_t tail;
+    size_t size;
+    bool empty;
+    bool full;
+};
+
 /// Thread-safe circular queue that uses a std::shared_mutex
 /**
 * \note \c for_each, \c all_of, \c any_of, and \c none_of call their function argument
@@ -98,19 +108,11 @@ public:
     * attributed to Martin Fowler).
     * """
     */
-    void get_stale_info(size_t& head_out,
-                        size_t& tail_out,
-                        size_t& size_out,
-                        bool& empty_out,
-                        bool& full_out) const
+    [[nodiscard]] circqueue_stale_info get_stale_info() const
     {
         std::shared_lock lock{mtx};
 
-        head_out = head;
-        tail_out = tail;
-        size_out = size;
-        empty_out = is_empty();
-        full_out = is_full();
+        return {head, tail, size, is_empty(), is_full()};
     }
 
     /// add \a x to the back
