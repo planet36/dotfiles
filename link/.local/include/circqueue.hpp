@@ -19,6 +19,7 @@
 #include <mutex>
 #include <optional>
 #include <shared_mutex>
+#include <utility>
 #include <vector>
 
 enum class PUSH_RESULT
@@ -68,6 +69,40 @@ private:
         if (++i == N)
             i = 0; // index rollover
         return i != tail;
+    }
+
+    // shared by both push overloads
+    // Forward x only after the full check, so a refused push does not move from it.
+    template <typename U>
+    PUSH_RESULT push_impl(U&& x, const bool overwrite_if_full)
+    {
+        std::unique_lock lock{mtx};
+
+        PUSH_RESULT ret = PUSH_RESULT::NOT_PUSHED;
+
+        if (is_full() && !overwrite_if_full)
+            return ret;
+
+        buf[tail] = std::forward<U>(x); // add to tail
+
+        if (is_full())
+        {
+            if (++head == N) // inc head
+                head = 0;    // head rollover
+
+            ret = PUSH_RESULT::PUSHED_BUT_SIZE_UNCHANGED;
+        }
+        else
+        {
+            ++size;
+
+            ret = PUSH_RESULT::PUSHED_AND_SIZE_INCREASED;
+        }
+
+        if (++tail == N) // inc tail
+            tail = 0;    // tail rollover
+
+        return ret;
     }
 
 public:
@@ -121,36 +156,19 @@ public:
     * \retval PUSH_RESULT::PUSHED_BUT_SIZE_UNCHANGED if \a x was pushed but the size did not
     * change because the queue was full
     * \retval PUSH_RESULT::PUSHED_AND_SIZE_INCREASED if \a x was pushed and the size increased
+    *
+    * An rvalue \a x is moved from only if it is pushed.  After \c PUSH_RESULT::NOT_PUSHED,
+    * the caller still owns it.
     */
     [[nodiscard]] PUSH_RESULT push(const T& x, const bool overwrite_if_full = false)
     {
-        std::unique_lock lock{mtx};
+        return push_impl(x, overwrite_if_full);
+    }
 
-        PUSH_RESULT ret = PUSH_RESULT::NOT_PUSHED;
-
-        if (is_full() && !overwrite_if_full)
-            return ret;
-
-        buf[tail] = x; // add to tail
-
-        if (is_full())
-        {
-            if (++head == N) // inc head
-                head = 0;    // head rollover
-
-            ret = PUSH_RESULT::PUSHED_BUT_SIZE_UNCHANGED;
-        }
-        else
-        {
-            ++size;
-
-            ret = PUSH_RESULT::PUSHED_AND_SIZE_INCREASED;
-        }
-
-        if (++tail == N) // inc tail
-            tail = 0;    // tail rollover
-
-        return ret;
+    /// \copydoc push(const T&, bool)
+    [[nodiscard]] PUSH_RESULT push(T&& x, const bool overwrite_if_full = false)
+    {
+        return push_impl(std::move(x), overwrite_if_full);
     }
 
     /// remove the value from the front
@@ -161,8 +179,8 @@ public:
         if (is_empty())
             return std::nullopt;
 
-        std::optional<T> ret{buf[head]}; // get from head
-        buf[head] = T{};                 // reset element
+        std::optional<T> ret{std::move(buf[head])}; // get from head
+        buf[head] = T{};                            // reset element
 
         --size;
 
@@ -198,7 +216,9 @@ public:
     {
         std::unique_lock lock{mtx};
 
-        buf.fill(T{});
+        // fill would copy T{} into each slot, which a move-only T cannot do.
+        for (auto& x : buf)
+            x = T{};
         tail = 0;
         head = 0;
         size = 0;
