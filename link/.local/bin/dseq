@@ -1,4 +1,4 @@
-#!/usr/bin/sh
+#!/usr/bin/env bash
 
 # https://github.com/jeroenjanssens/dsutils/blob/master/dseq
 # https://www.johndcook.com/blog/2023/08/03/date-sequence/
