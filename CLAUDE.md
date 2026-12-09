@@ -22,13 +22,8 @@ in context, read `COMMENT-STYLE.md` before writing any of that prose.
 
 ## Layout
 
-- `link/.local/bin/` holds the scripts, and `link/.local/lib/python/` holds the modules they
-  import.
-- `link/.local/include/` holds C and C++ headers.
 - `link/.local/src/Makefile` clones external repos (dwm, st, slstatus, PractRand, Castella, …)
   into `~/.local/src/` and builds the buildable ones.  None of them is this repo's own source.
-- `link/.config/claude/skills/` holds the Claude Code skills, including `/review` and
-  `/review-py`.
 - `other/generate-src/` holds source-file generators, and `other/build-local/` holds small C
   and C++ utilities and daemons.  **Each has its own CLAUDE.md.**
 
