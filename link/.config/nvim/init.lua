@@ -232,6 +232,17 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 
 -- }}}
 
+-- {{{ Highlight on put
+
+-- :h vim.hl.hl_op
+vim.api.nvim_create_autocmd("TextPutPost", {
+  callback = function()
+    vim.hl.hl_op({ timeout = 500 })
+  end,
+})
+
+-- }}}
+
 -- {{{ Maps
 
 require('map')
