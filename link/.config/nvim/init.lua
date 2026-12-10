@@ -223,10 +223,10 @@ vim.o.foldlevelstart = 99
 
 -- {{{ Highlight on yank
 
--- :h vim.hl.on_yank
+-- :h vim.hl.hl_op
 vim.api.nvim_create_autocmd("TextYankPost", {
   callback = function()
-    vim.hl.on_yank({ timeout = 500 })
+    vim.hl.hl_op({ timeout = 500 })
   end,
 })
 
