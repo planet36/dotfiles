@@ -33,15 +33,15 @@ so it is unaffected by changes to the system clock.
 
 __author__ = 'Steven Ward'
 __license__ = 'MPL-2.0'
-__version__ = '2026-08-25'
+__version__ = '2026-12-11'
 
 
+import argparse
 import signal
 import sys
 import time
 from dataclasses import dataclass
 from types import FrameType
-from typing import NoReturn
 
 HANDLED_SIGNALS = frozenset({signal.SIGTSTP, signal.SIGQUIT,
                              signal.SIGINT, signal.SIGTERM})
@@ -170,13 +170,28 @@ def print_status(message: str) -> None:
     print(message, file=sys.stderr, flush=True)
 
 
-def main() -> NoReturn:
+def main(argv: list[str] | None = None) -> int | None:
     '''Run the stopwatch until a signal ends it.
 
     Timing starts immediately.  The process then idles in signal.pause()
     and does all of its work in the handler.  Never returns, because
     SIGINT and SIGTERM exit from inside the handler.
     '''
+
+    # Let a broken pipe terminate with the SIGPIPE default status (141)
+    # instead of a Python exception.
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+
+    parser = argparse.ArgumentParser(
+            description=(__doc__ or '').strip(),
+            formatter_class=argparse.RawDescriptionHelpFormatter)
+
+    parser.add_argument('-V', '--version', action='version', version='\n'.join((
+        f'%(prog)s {__version__}',
+        f'License: {__license__}',
+        f'Written by {__author__}')))
+
+    parser.parse_args(argv)
 
     sw = Stopwatch()
 
@@ -225,10 +240,6 @@ def main() -> NoReturn:
             # Restoring the signal mask unblocks signals while the OS coalesces
             # pending duplicates.
             signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
-
-    # Let a broken pipe terminate with the SIGPIPE default status (141)
-    # instead of a Python exception.
-    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
 
     for sig in HANDLED_SIGNALS:
         signal.signal(sig, signal_handler)
