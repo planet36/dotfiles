@@ -19,7 +19,7 @@ import os.path
 import platform
 import subprocess
 
-now = dt.datetime.now(dt.timezone.utc)
+now = dt.datetime.now(dt.UTC)
 brief_description = 'typedefs for GCC machine modes'
 generated_by_file_name = os.path.basename(__file__)
 generated_datetime = now.isoformat(timespec='seconds')

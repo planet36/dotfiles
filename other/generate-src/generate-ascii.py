@@ -20,7 +20,7 @@ import platform
 
 import ascii_const
 
-now = dt.datetime.now(dt.timezone.utc)
+now = dt.datetime.now(dt.UTC)
 brief_description = 'ascii strings'
 generated_by_file_name = os.path.basename(__file__)
 generated_datetime = now.isoformat(timespec='seconds')

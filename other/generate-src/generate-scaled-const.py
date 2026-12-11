@@ -28,7 +28,7 @@ floor = gmpy2.floor
 frac = gmpy2.frac
 sqrt = gmpy2.sqrt
 
-now = dt.datetime.now(dt.timezone.utc)
+now = dt.datetime.now(dt.UTC)
 brief_description = 'Scaled integer constants'
 generated_by_file_name = os.path.basename(__file__)
 generated_datetime = now.isoformat(timespec='seconds')

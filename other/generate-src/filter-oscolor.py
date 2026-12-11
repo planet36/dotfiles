@@ -17,7 +17,7 @@ import platform
 import re
 import sys
 
-now = dt.datetime.now(dt.timezone.utc)
+now = dt.datetime.now(dt.UTC)
 brief_description = 'X11 color names and numbers'
 generated_by_file_name = os.path.basename(__file__)
 generated_datetime = now.isoformat(timespec='seconds')

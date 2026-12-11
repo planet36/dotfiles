@@ -373,7 +373,7 @@ def generate_math_const(x: dict | str) -> None:
     print('template <std::floating_point T> inline constexpr T')
     print(f'{name}{{ {hex_str}L }};')
 
-now = dt.datetime.now(dt.timezone.utc)
+now = dt.datetime.now(dt.UTC)
 brief_description = 'math constants'
 generated_by_file_name = os.path.basename(__file__)
 generated_datetime = now.isoformat(timespec='seconds')
