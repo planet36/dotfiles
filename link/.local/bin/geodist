@@ -36,8 +36,8 @@ possible_dist_funcs = {
 def main(argv: list[str] | None = None) -> int | None:
 
     description_lines = (
-            'Calculate the distance (in meters) between geodetic coordinates'
-            ' (in decimal degrees).',
+            ('Calculate the distance (in meters) between geodetic coordinates'
+             ' (in decimal degrees).'),
             '',
             'Pairs of geodetic coordinates, separated by whitespace on the same line,',
             'are read from stdin.  The coordinates are in the following order:',
