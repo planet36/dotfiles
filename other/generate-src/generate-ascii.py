@@ -221,7 +221,7 @@ var_name_to_var_value['ascii_non_printable'   ] = ascii_const.ascii_not_printabl
 var_name_to_var_value['ascii_non_control'     ] = ascii_const.ascii_not_control
 var_name_to_var_value['ascii_non_punctuation' ] = ascii_const.ascii_not_punctuation
 
-max_name_len = max(len(name) for name in var_name_to_var_value.keys())
+max_name_len = max(len(name) for name in var_name_to_var_value)
 
 for (name, value) in var_name_to_var_value.items():
     cpp_name_sv = name + "_sv"
@@ -229,7 +229,7 @@ for (name, value) in var_name_to_var_value.items():
     print(f'inline constexpr std::string_view {cpp_name_sv:{max_name_len+3}} {{"{value_translated}", {len(value)}}};')
 print()
 
-for name in var_name_to_var_value.keys():
+for name in var_name_to_var_value:
     cpp_name_sv = name + "_sv"
     cpp_name_s = name + "_s"
     print(f'const std::string {cpp_name_s:{max_name_len+2}} {{{cpp_name_sv:{max_name_len+3}}}};')
