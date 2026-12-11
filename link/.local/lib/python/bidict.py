@@ -41,3 +41,9 @@ class bidict(UserDict):
         # UserDict.__ior__ mutates self.data directly, bypassing __setitem__.
         self.update(other)
         return self
+
+    def copy(self):
+        '''Return a shallow copy with its own inverse.'''
+        return type(self)(self.data)
+
+    __copy__ = copy
