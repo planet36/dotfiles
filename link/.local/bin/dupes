@@ -14,7 +14,7 @@ Find duplicate files and generate a shell script to remove them.
 
 __author__ = 'Steven Ward'
 __license__ = 'MPL-2.0'
-__version__ = '2026-09-07'
+__version__ = '2026-12-11'
 
 import argparse
 import collections
@@ -79,13 +79,17 @@ Descend at most max_depth levels of directories below path."""
 
             file_path_joined = dir_path.joinpath(file_basename)
 
-            # Ignore symbolic links.
-            if file_path_joined.is_symlink():
+            try:
+                file_stat = file_path_joined.lstat()
+            except OSError as err:
+                print(f"Warning: skipping {shlex.quote(str(file_path_joined))}: {err}", file=sys.stderr)
                 continue
 
-            file_size = file_path_joined.stat().st_size
+            # Ignore symbolic links, and files such as FIFOs that cannot be hashed.
+            if not stat.S_ISREG(file_stat.st_mode):
+                continue
 
-            file_size_to_file_path_map[file_size].append(file_path_joined)
+            file_size_to_file_path_map[file_stat.st_size].append(file_path_joined)
 
     return file_size_to_file_path_map
 
