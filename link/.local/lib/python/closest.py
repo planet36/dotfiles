@@ -13,6 +13,6 @@ __license__ = 'MPL-2.0'
 from collections.abc import Iterable
 
 
-def closest(x: int | float, iterable: Iterable[int | float]) -> int | float:
+def closest(x: float, iterable: Iterable[int | float]) -> int | float:
     '''Find the closest value to x in iterable.'''
     return min(iterable, key=lambda y:abs(y - x))
