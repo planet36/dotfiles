@@ -56,7 +56,7 @@ each byte of its UTF-8 encoding."""
     if c in simple_esc_seq:
         return simple_esc_seq[c]
     else:
-        return ''.join(fr'\{b:03o}' for b in c.encode())
+        return ''.join(fr'\{b:03o}' for b in c.encode('utf-8', 'surrogateescape'))
 
 def escape_char_to_hexadecimal(c: str) -> str:
     """Escape the character to a simple-escape-sequence or to a hexadecimal-escape-sequence \
@@ -65,7 +65,7 @@ for each byte of its UTF-8 encoding."""
     if c in simple_esc_seq:
         return simple_esc_seq[c]
     else:
-        return ''.join(fr'\x{b:02X}' for b in c.encode())
+        return ''.join(fr'\x{b:02X}' for b in c.encode('utf-8', 'surrogateescape'))
 
 def escape_non_printable_char_to_octal(c: str) -> str:
     """Escape the non-printable character to octal digits.  \
