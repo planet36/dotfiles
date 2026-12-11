@@ -12,6 +12,8 @@ __license__ = 'MPL-2.0'
 
 def bin_to_gray(n : int) -> int:
     '''Convert binary integer to Gray code.'''
+    if n < 0:
+        raise ValueError(f'Binary integer must not be negative: {n}')
     return n ^ (n >> 1)
 
 
