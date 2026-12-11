@@ -9,21 +9,20 @@ __all__ = ['parse_duration']
 __author__ = 'Steven Ward'
 __license__ = 'MPL-2.0'
 
-from collections import OrderedDict
 from datetime import timedelta
 import re
 
 from number_pattern import FLOAT_FIXED
 
-time_unit_to_abbr_pattern = OrderedDict((
-    ('weeks'       , 'weeks?|w|wks?'   ),
-    ('days'        , 'days?|d'         ),
-    ('hours'       , 'hours?|h|hrs?'   ),
-    ('minutes'     , 'minutes?|m|mins?'),
-    ('seconds'     , 'seconds?|s|secs?'),
-    ('milliseconds', 'milliseconds?|ms'),
-    ('microseconds', 'microseconds?|us'),
-    ))
+time_unit_to_abbr_pattern = {
+    'weeks'       : 'weeks?|w|wks?',
+    'days'        : 'days?|d',
+    'hours'       : 'hours?|h|hrs?',
+    'minutes'     : 'minutes?|m|mins?',
+    'seconds'     : 'seconds?|s|secs?',
+    'milliseconds': 'milliseconds?|ms',
+    'microseconds': 'microseconds?|us',
+}
 '''A dict of time unit strings to abbreviation pattern strings.'''
 
 duration_pattern = re.compile(r',?\s*'.join(
