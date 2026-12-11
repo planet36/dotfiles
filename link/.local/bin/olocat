@@ -4,7 +4,6 @@
 
 # pylint: disable=invalid-name
 # pylint: disable=missing-function-docstring
-# pylint: disable=no-else-return
 # pylint: disable=redefined-outer-name
 
 '''

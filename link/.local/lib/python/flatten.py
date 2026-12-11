@@ -1,9 +1,6 @@
 # SPDX-FileCopyrightText: Steven Ward
 # SPDX-License-Identifier: MPL-2.0
 
-# pylint: disable=invalid-name
-# pylint: disable=line-too-long
-
 '''
 See also:
 https://stackoverflow.com/questions/2158395/flatten-an-irregular-arbitrarily-nested-list-of-lists/2158532#2158532

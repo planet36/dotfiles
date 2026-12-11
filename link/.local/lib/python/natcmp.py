@@ -1,8 +1,6 @@
 # SPDX-FileCopyrightText: Steven Ward
 # SPDX-License-Identifier: MPL-2.0
 
-# pylint: disable=invalid-name
-
 '''
 Natural (human) sort key that orders strings so embedded numbers compare numerically.
 '''

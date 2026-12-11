@@ -1,8 +1,6 @@
 # SPDX-FileCopyrightText: Steven Ward
 # SPDX-License-Identifier: MPL-2.0
 
-# pylint: disable=invalid-name
-
 '''
 See also
 https://docs.python.org/3/library/configparser.html#configparser.ConfigParser.getboolean
