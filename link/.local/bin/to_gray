@@ -344,6 +344,126 @@ def survey(src: Path) -> tuple[bool, int]:
         return all(gray for gray, _ in frames), sum(pixels for _, pixels in frames)
 
 
+def check_writable(im: Image.Image, n_frames: int) -> None:
+    """Raise ValueError if Pillow cannot write every frame and size of im in its own format."""
+    # Image.open loads only the plugins it needs, so SAVE and SAVE_ALL list every
+    # writable format only after init.
+    Image.init()
+    if im.format not in Image.SAVE:
+        raise ValueError(f"Pillow can read {im.format} but cannot write it")
+    if n_frames > 1 and im.format not in Image.SAVE_ALL:
+        raise ValueError(f"Pillow can read {n_frames} frames of {im.format} but can write"
+                         " only one")
+    if im.format == "ICNS":
+        raise ValueError("Pillow would write every standard ICNS size, resized from one")
+    if icon_sizes(im) > 1:
+        raise ValueError(f"Pillow opens only the largest of its {icon_sizes(im)} icon"
+                         " sizes")
+
+
+def kept_info(im: Image.Image) -> dict[str, Any]:
+    """Return the info of im that the gray image is saved with."""
+    return {key: im.info[key] for key in KEPT_INFO if key in im.info}
+
+
+def save_options(im: Image.Image, src: Path) -> dict[str, Any]:
+    """Return the options that the gray version of im, opened from src, is saved with."""
+    kept = kept_info(im)
+
+    # quality="keep" works only on the JPEG that was opened, not on a converted copy,
+    # so a converted JPEG takes the same tables explicitly.
+    if isinstance(im, JpegImagePlugin.JpegImageFile):
+        kept["qtables"] = im.quantization
+
+    if im.format == "PNG":
+        kept["pnginfo"] = png_text(src)
+
+    # Pillow writes a lossy WebP unless told otherwise, whatever the source was.  As with
+    # an AVIF below, every WebP output is lossless.  Lossless libwebp still rewrites the
+    # gray under a fully transparent pixel unless exact is given, which Pillow's animated
+    # WebP writer ignores.
+    if im.format == "WEBP":
+        kept.update(lossless=True, exact=True)
+
+    # Pillow writes an AVIF at quality 75 unless told otherwise.  At 100, libavif encodes
+    # losslessly, and a gray image needs no lossy conversion to YUV, so its gray and alpha
+    # come back exact.  The container does not say whether the source was lossless, so
+    # every output is, and one from a lossy source can come out larger than it.
+    if im.format == "AVIF":
+        kept["quality"] = 100
+
+    # The ICO writer adds every standard size below the image's own unless told its sizes.
+    if im.format == "ICO":
+        kept["sizes"] = [im.size]
+
+    return kept
+
+
+def writable_gray(gray: Image.Image, image_format: str | None) -> Image.Image:
+    """Return gray in a mode that the writer of image_format keeps."""
+    # The GIF writer flattens LA to an opaque palette.  It turns RGBA into a palette
+    # with a transparent index instead.  The BMP writer has no LA at all.
+    if image_format in ("GIF", "BMP") and gray.mode == "LA":
+        gray = gray.convert("RGBA")
+
+    # QOI stores only RGB and RGBA.
+    if image_format == "QOI":
+        gray = gray.convert("RGBA" if gray.mode == "LA" else "RGB")
+
+    # A converted frame keeps the source's info, and the TIFF and AVIF writers fall
+    # back on it for an ICC profile, which would put an RGB profile on a gray image.
+    gray.info.pop("icc_profile", None)
+    return gray
+
+
+def gray_frames(im: Image.Image, src: Path) -> tuple[list[Image.Image], list[Any], list[Any]]:
+    """Return the gray frames of im, opened from src, with their durations and disposals.
+
+    The disposal list is empty unless im is a GIF.
+    """
+    file_bits = header_bits(src, im.format)
+    alpha = bmp_alpha(src, im)
+    grays = []
+    durations = []
+    disposals = []
+    for frame in ImageSequence.Iterator(im):
+        bits = max(file_bits, frame_bits(frame))
+        if bits > 8:
+            raise ValueError(f"Pillow would cut its {bits}-bit channels to 8 bits")
+        if alpha is not None:
+            frame = frame.convert("RGBA")
+            frame.putalpha(alpha)
+        grays.append(writable_gray(gray_frame(frame), im.format))
+        durations.append(frame.info.get("duration"))
+        if isinstance(im, GifImagePlugin.GifImageFile):
+            disposals.append(im.disposal_method)
+    return grays, durations, disposals
+
+
+def animation_options(im: Image.Image, grays: list[Image.Image], durations: list[Any],
+                      disposals: list[Any]) -> dict[str, Any]:
+    """Return the options that save every one of grays, the frames of im, as an animation."""
+    options: dict[str, Any] = {"save_all": True, "append_images": grays[1:]}
+    if None not in durations:
+        options["duration"] = durations
+    if "loop" in im.info:
+        options["loop"] = im.info["loop"]
+
+    # Pillow hands back each frame already composited onto the ones before it, and its
+    # writers store only what changed from the previous frame.  A GIF frame needs its
+    # own disposal back, since that decides whether a transparent pixel in the next
+    # frame shows this one or the background.  An APNG frame instead replaces what it
+    # covers and leaves the canvas alone afterward, which suits a composited frame
+    # whatever the source did.  Left to inherit the source's blend, it could be drawn
+    # over the previous frame, and then an opaque pixel could never turn transparent.
+    if disposals:
+        options["disposal"] = disposals
+    if im.format == "PNG":
+        options["disposal"] = PngImagePlugin.Disposal.OP_NONE
+        options["blend"] = PngImagePlugin.Blend.OP_SOURCE
+    return options
+
+
 def to_gray(src: Path, dst: Path, max_pixels: int) -> None:
     """Write the grayscale version of image file src to dst, in the format of src.
 
@@ -359,105 +479,19 @@ def to_gray(src: Path, dst: Path, max_pixels: int) -> None:
 
     with Image.open(src) as im:
         n_frames = getattr(im, "n_frames", 1)
+        check_writable(im, n_frames)
 
-        # Image.open loads only the plugins it needs, so SAVE and SAVE_ALL list every
-        # writable format only after init.
-        Image.init()
-        if im.format not in Image.SAVE:
-            raise ValueError(f"Pillow can read {im.format} but cannot write it")
-        if n_frames > 1 and im.format not in Image.SAVE_ALL:
-            raise ValueError(f"Pillow can read {n_frames} frames of {im.format} but can write"
-                             " only one")
-        if im.format == "ICNS":
-            raise ValueError("Pillow would write every standard ICNS size, resized from one")
-        if icon_sizes(im) > 1:
-            raise ValueError(f"Pillow opens only the largest of its {icon_sizes(im)} icon"
-                             " sizes")
+        if (isinstance(im, JpegImagePlugin.JpegImageFile) and n_frames == 1
+                and stores_y(im)):
+            im.draft("L", im.size)
+            im.save(dst, format=im.format, quality="keep", **kept_info(im))
+            return
 
-        kept: dict[str, Any] = {key: im.info[key] for key in KEPT_INFO if key in im.info}
-
-        if isinstance(im, JpegImagePlugin.JpegImageFile):
-            if n_frames == 1 and stores_y(im):
-                im.draft("L", im.size)
-                im.save(dst, format=im.format, quality="keep", **kept)
-                return
-
-            # quality="keep" works only on the JPEG that was opened, not on a converted copy,
-            # so a converted JPEG takes the same tables explicitly.
-            kept["qtables"] = im.quantization
-
-        if im.format == "PNG":
-            kept["pnginfo"] = png_text(src)
-
-        # Pillow writes a lossy WebP unless told otherwise, whatever the source was.  As with
-        # an AVIF below, every WebP output is lossless.  Lossless libwebp still rewrites the
-        # gray under a fully transparent pixel unless exact is given, which Pillow's animated
-        # WebP writer ignores.
-        if im.format == "WEBP":
-            kept.update(lossless=True, exact=True)
-
-        # Pillow writes an AVIF at quality 75 unless told otherwise.  At 100, libavif encodes
-        # losslessly, and a gray image needs no lossy conversion to YUV, so its gray and alpha
-        # come back exact.  The container does not say whether the source was lossless, so
-        # every output is, and one from a lossy source can come out larger than it.
-        if im.format == "AVIF":
-            kept["quality"] = 100
-
-        # The ICO writer adds every standard size below the image's own unless told its sizes.
-        if im.format == "ICO":
-            kept["sizes"] = [im.size]
-
-        file_bits = header_bits(src, im.format)
-        alpha = bmp_alpha(src, im)
-        grays = []
-        durations = []
-        disposals = []
-        for frame in ImageSequence.Iterator(im):
-            bits = max(file_bits, frame_bits(frame))
-            if bits > 8:
-                raise ValueError(f"Pillow would cut its {bits}-bit channels to 8 bits")
-            if alpha is not None:
-                frame = frame.convert("RGBA")
-                frame.putalpha(alpha)
-            gray = gray_frame(frame)
-
-            # The GIF writer flattens LA to an opaque palette.  It turns RGBA into a palette
-            # with a transparent index instead.  The BMP writer has no LA at all.
-            if im.format in ("GIF", "BMP") and gray.mode == "LA":
-                gray = gray.convert("RGBA")
-
-            # QOI stores only RGB and RGBA.
-            if im.format == "QOI":
-                gray = gray.convert("RGBA" if gray.mode == "LA" else "RGB")
-
-            # A converted frame keeps the source's info, and the TIFF and AVIF writers fall
-            # back on it for an ICC profile, which would put an RGB profile on a gray image.
-            gray.info.pop("icc_profile", None)
-            grays.append(gray)
-            durations.append(frame.info.get("duration"))
-            if isinstance(im, GifImagePlugin.GifImageFile):
-                disposals.append(im.disposal_method)
-
+        options = save_options(im, src)
+        grays, durations, disposals = gray_frames(im, src)
         if n_frames > 1:
-            kept.update(save_all=True, append_images=grays[1:])
-            if None not in durations:
-                kept["duration"] = durations
-            if "loop" in im.info:
-                kept["loop"] = im.info["loop"]
-
-            # Pillow hands back each frame already composited onto the ones before it, and its
-            # writers store only what changed from the previous frame.  A GIF frame needs its
-            # own disposal back, since that decides whether a transparent pixel in the next
-            # frame shows this one or the background.  An APNG frame instead replaces what it
-            # covers and leaves the canvas alone afterward, which suits a composited frame
-            # whatever the source did.  Left to inherit the source's blend, it could be drawn
-            # over the previous frame, and then an opaque pixel could never turn transparent.
-            if disposals:
-                kept["disposal"] = disposals
-            if im.format == "PNG":
-                kept["disposal"] = PngImagePlugin.Disposal.OP_NONE
-                kept["blend"] = PngImagePlugin.Blend.OP_SOURCE
-        grays[0].save(dst, format=im.format, **kept)
+            options.update(animation_options(im, grays, durations, disposals))
+        grays[0].save(dst, format=im.format, **options)
         if im.format == "BMP" and grays[0].mode == "RGBA":
             declare_bmp_alpha(dst)
 
@@ -467,9 +501,8 @@ def exit_on_signal(signum: int, _frame: FrameType | None) -> None:
     sys.exit(128 + signum)
 
 
-def main(argv: list[str] | None = None) -> int | None:
-    signal.signal(signal.SIGHUP, exit_on_signal)
-    signal.signal(signal.SIGTERM, exit_on_signal)
+def parse_args(argv: list[str] | None) -> argparse.Namespace:
+    """Parse the command line, and create the target directory if one is given."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('-V', '--version', action='version', version='\n'.join((
@@ -490,16 +523,54 @@ def main(argv: list[str] | None = None) -> int | None:
     if args.max_pixels < 0:
         parser.error("--max-pixels cannot be negative")
 
+    if args.target_directory:
+        try:
+            Path(args.target_directory).mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            parser.error(f"cannot create {args.target_directory!r}: {e.strerror}")
+    return args
+
+
+def write_gray(img: str, out: Path, args: argparse.Namespace, umask: int) -> bool:
+    """Write the gray version of image file img to out, and return whether it was written."""
+    src = Path(img)
+    tmp = None
+    try:
+        fd, name = tempfile.mkstemp(suffix=src.suffix, prefix=".to_gray.", dir=out.parent)
+        tmp = Path(name)
+        os.close(fd)
+        to_gray(src, tmp, args.max_pixels)
+        st = src.stat()
+        tmp.chmod(st.st_mode & 0o777 & ~umask)
+        if args.preserve_mtime:
+            os.utime(tmp, ns=(tmp.stat().st_atime_ns, st.st_mtime_ns))
+        tmp.replace(out)
+        tmp = None
+        return True
+    except (OSError, ValueError) as e:
+        print(f"{img}: {e}", file=sys.stderr)
+        return False
+
+    # Pillow reports a malformed file with many other types, SyntaxError among them.
+    except Exception as e:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+        print(f"{img}: {type(e).__name__}: {e}", file=sys.stderr)
+        return False
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
+
+
+def main(argv: list[str] | None = None) -> int | None:
+    """Convert each image named on the command line, and return the exit status."""
+    signal.signal(signal.SIGHUP, exit_on_signal)
+    signal.signal(signal.SIGTERM, exit_on_signal)
+    args = parse_args(argv)
+
     # Pillow's own limit applies when a file is opened, which would stop a gray image from
     # being copied, and it counts only one frame.  Below twice its value, it only warns.
     Image.MAX_IMAGE_PIXELS = None
 
     target = Path(args.target_directory) if args.target_directory else None
-    if target is not None:
-        try:
-            target.mkdir(parents=True, exist_ok=True)
-        except OSError as e:
-            parser.error(f"cannot create {args.target_directory!r}: {e.strerror}")
 
     # The output's permission bits are the input's minus the umask, which can only be read
     # by setting it.
@@ -536,30 +607,10 @@ def main(argv: list[str] | None = None) -> int | None:
                   file=sys.stderr)
             continue
 
-        tmp = None
-        try:
-            fd, name = tempfile.mkstemp(suffix=src.suffix, prefix=".to_gray.", dir=out.parent)
-            tmp = Path(name)
-            os.close(fd)
-            to_gray(src, tmp, args.max_pixels)
-            st = src.stat()
-            tmp.chmod(st.st_mode & 0o777 & ~umask)
-            if args.preserve_mtime:
-                os.utime(tmp, ns=(tmp.stat().st_atime_ns, st.st_mtime_ns))
-            tmp.replace(out)
-            tmp = None
+        if write_gray(img, out, args, umask):
             written[key] = img
-        except (OSError, ValueError) as e:
-            print(f"{img}: {e}", file=sys.stderr)
+        else:
             status = 1
-
-        # Pillow reports a malformed file with many other types, SyntaxError among them.
-        except Exception as e:  # noqa: BLE001  # pylint: disable=broad-exception-caught
-            print(f"{img}: {type(e).__name__}: {e}", file=sys.stderr)
-            status = 1
-        finally:
-            if tmp is not None:
-                tmp.unlink(missing_ok=True)
 
     return status
 
