@@ -60,7 +60,9 @@ each byte of its UTF-8 encoding."""
 
 def escape_char_to_hexadecimal(c: str) -> str:
     """Escape the character to a simple-escape-sequence or to a hexadecimal-escape-sequence \
-for each byte of its UTF-8 encoding."""
+for each byte of its UTF-8 encoding.  \
+A hexadecimal digit that follows a hexadecimal-escape-sequence extends it, so escape a whole \
+string with escape_non_printable_to_hexadecimal."""
 
     if c in simple_esc_seq:
         return simple_esc_seq[c]
@@ -84,6 +86,21 @@ If the character is printable, it is not escaped."""
         return c
     else:
         return escape_char_to_hexadecimal(c)
+
+def escape_non_printable_to_hexadecimal(s: str) -> str:
+    """Escape the non-printable characters of the string to hexadecimal digits.  \
+Where a hexadecimal-escape-sequence would run into a hexadecimal digit, end the string literal \
+and start another, as in "\\x01""A"."""
+
+    result = []
+    after_hex_escape = False
+    for c in s:
+        escaped = escape_non_printable_char_to_hexadecimal(c)
+        if after_hex_escape and escaped[0] in string.hexdigits:
+            result.append('""')
+        result.append(escaped)
+        after_hex_escape = escaped.startswith('\\x')
+    return ''.join(result)
 
 def literal(s: str) -> str:
     """Do not quote the string."""
