@@ -63,6 +63,8 @@ def parse_duration(duration: str) -> timedelta:
 
         '0:60:00' => ValueError
 
+        '' => ValueError
+
     Adapted from <https://stackoverflow.com/a/51916936>, which was adapted from
     <https://stackoverflow.com/a/4628148/851699>.
 
@@ -76,5 +78,8 @@ def parse_duration(duration: str) -> timedelta:
 
     timedelta_params = {time_unit: float(val) for time_unit, val in
                      match.groupdict().items() if val}
+
+    if not timedelta_params:
+        raise ValueError(f'Could not parse {duration=}')
 
     return timedelta(**timedelta_params)
