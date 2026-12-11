@@ -101,10 +101,10 @@ Escape single quotes, and surround the result with single quotes."""
 
 def shell(s):
     """Quote the string (in some cases) for a shell.  \
-If the string contains special characters specified by the POSIX standard, then quote the string for a shell.  \
+If the string contains special characters specified by the POSIX standard, or braces, then quote the string for a shell.  \
 <https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_02>"""
 
-    pattern = re.compile(r'''[\t\n "#$%&'()*;<=>?[\\`|~]''')
+    pattern = re.compile(r'''[\t\n "#$%&'()*;<=>?[\\`{|}~]''')
 
     if not s or pattern.search(s):
         return shell_always(s)
