@@ -111,8 +111,11 @@ def number_str_to_decimal(s: str) -> decimal.Decimal:
     # prefix is optional
     if prefix is not None:
         try:
-            value *= UNIT_PREFIXES_TO_MAGNITUDE[prefix]
+            magnitude = UNIT_PREFIXES_TO_MAGNITUDE[prefix]
         except KeyError as err:
             raise ValueError(f'could not convert string to unit prefix: {prefix!r}') from err
+
+        with decimal.localcontext(prec=decimal.MAX_PREC):
+            value *= magnitude
 
     return value
