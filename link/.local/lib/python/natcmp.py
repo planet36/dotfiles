@@ -27,8 +27,6 @@ def str_to_int(s: str) -> tuple[int, str] | str:
 
 def split_ints(s: str, pattern: re.Pattern[str]) -> tuple[tuple[int, str] | str, ...]:
     '''Split the string about groups of decimal characters.'''
-    #return [str_to_int(c) for c in regex.split(pattern, s)]
-    #return [str_to_int(c) for c in pattern.split(s)]
     return tuple(str_to_int(c) for c in pattern.split(s))
 
 # https://nedbatchelder.com/blog/200712/human_sorting.html

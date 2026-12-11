@@ -197,7 +197,6 @@ def ansi_sgr_8bit(s: str, color_num: int, do_bg: bool = False, do_inv: bool = Fa
 
     esc_fmt = '\x1b[{};5;{}m'
     esc_inverse = '\x1b[7m'
-    #esc_reset = '\x1b[0m'
     fg = 38
     bg = 48
 
@@ -225,7 +224,6 @@ def ansi_sgr_24bit(s: str, sRGBup, do_bg: bool = False, do_inv: bool = False) ->
 
     esc_fmt = '\x1b[{};2;{};{};{}m'
     esc_inverse = '\x1b[7m'
-    #esc_reset = '\x1b[0m'
     fg = 38
     bg = 48
 

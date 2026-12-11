@@ -17,8 +17,6 @@ __author__ = 'Steven Ward'
 __license__ = 'MPL-2.0'
 
 import datetime as dt
-
-#import math
 import os.path
 import platform
 import re
