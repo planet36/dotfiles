@@ -13,7 +13,7 @@ See also <https://man7.org/linux/man-pages/man1/yes.1.html> and
 
 __author__ = 'Steven Ward'
 __license__ = 'MPL-2.0'
-__version__ = '2026-07-11'
+__version__ = '2026-12-11'
 
 import argparse
 import decimal
@@ -45,7 +45,10 @@ DEFAULT_MAX_BUF_SIZE = 4096 * 4
 
 def number_str_to_int(s: str) -> int:
     '''Convert the number string to an int.'''
-    return int(number_str_to_decimal(s))
+    try:
+        return int(number_str_to_decimal(s))
+    except OverflowError as err:
+        raise ValueError(f'{s!r} is not finite') from err
 
 
 def get_max_buf_size() -> int:
