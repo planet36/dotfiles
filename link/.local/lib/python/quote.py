@@ -13,7 +13,7 @@ Quote and escape strings for various styles (shell, C string literal, CSV, PCRE,
 
 __author__ = 'Steven Ward'
 __license__ = 'MPL-2.0'
-__version__ = '2026-07-12'
+__version__ = '2026-12-11'
 
 import argparse
 import os
@@ -50,20 +50,22 @@ simple_esc_seq = {
 }
 
 def escape_char_to_octal(c):
-    """Escape the character to a simple-escape-sequence or an octal-escape-sequence."""
+    """Escape the character to a simple-escape-sequence or to an octal-escape-sequence for \
+each byte of its UTF-8 encoding."""
 
     if c in simple_esc_seq:
         return simple_esc_seq[c]
     else:
-        return fr'\{ord(c):03o}'
+        return ''.join(fr'\{b:03o}' for b in c.encode())
 
 def escape_char_to_hexadecimal(c):
-    """Escape the character to a simple-escape-sequence or a hexadecimal-escape-sequence."""
+    """Escape the character to a simple-escape-sequence or to a hexadecimal-escape-sequence \
+for each byte of its UTF-8 encoding."""
 
     if c in simple_esc_seq:
         return simple_esc_seq[c]
     else:
-        return fr'\x{ord(c):02X}'
+        return ''.join(fr'\x{b:02X}' for b in c.encode())
 
 def escape_non_printable_char_to_octal(c):
     """Escape the non-printable character to octal digits.  \
