@@ -19,6 +19,8 @@ def bin_to_gray(n : int) -> int:
 
 def gray_to_bin(n : int) -> int:
     '''Convert Gray code to binary integer.'''
+    if n < 0:
+        raise ValueError(f'Gray code must not be negative: {n}')
     mask = n
     while (mask := mask >> 1):
         n ^= mask
