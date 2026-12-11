@@ -10,7 +10,8 @@ import decimal
 
 D = decimal.Decimal
 
-def real_digits(x: D, *, base: D=D(10), limit: int=100, context=None) -> tuple:
+def real_digits(x: D, *, base: D=D(10), limit: int=100,  # noqa: B008
+                context: decimal.Context | None=None) -> tuple[list[int], list[int]]:
     '''Get two lists of the digits of the integral and the fractional parts of the number.'''
 
     with decimal.localcontext(context) as _:
@@ -19,7 +20,8 @@ def real_digits(x: D, *, base: D=D(10), limit: int=100, context=None) -> tuple:
         base = D(base)
         limit = int(limit)
 
-        assert base > 1
+        if base <= 1:
+            raise ValueError(f'base must be greater than 1: {base}')
 
         x = abs(x)
 
