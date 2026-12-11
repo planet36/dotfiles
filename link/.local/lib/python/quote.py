@@ -21,6 +21,7 @@ import re
 import signal
 import string
 import sys
+from collections.abc import Callable, Iterable
 
 r"""
 From the C++ standard:
@@ -49,7 +50,7 @@ simple_esc_seq = {
     '\\': r'\\', # backslash
 }
 
-def escape_char_to_octal(c):
+def escape_char_to_octal(c: str) -> str:
     """Escape the character to a simple-escape-sequence or to an octal-escape-sequence for \
 each byte of its UTF-8 encoding."""
 
@@ -58,7 +59,7 @@ each byte of its UTF-8 encoding."""
     else:
         return ''.join(fr'\{b:03o}' for b in c.encode())
 
-def escape_char_to_hexadecimal(c):
+def escape_char_to_hexadecimal(c: str) -> str:
     """Escape the character to a simple-escape-sequence or to a hexadecimal-escape-sequence \
 for each byte of its UTF-8 encoding."""
 
@@ -67,7 +68,7 @@ for each byte of its UTF-8 encoding."""
     else:
         return ''.join(fr'\x{b:02X}' for b in c.encode())
 
-def escape_non_printable_char_to_octal(c):
+def escape_non_printable_char_to_octal(c: str) -> str:
     """Escape the non-printable character to octal digits.  \
 If the character is printable, it is not escaped."""
 
@@ -76,7 +77,7 @@ If the character is printable, it is not escaped."""
     else:
         return escape_char_to_octal(c)
 
-def escape_non_printable_char_to_hexadecimal(c):
+def escape_non_printable_char_to_hexadecimal(c: str) -> str:
     """Escape the non-printable character to hexadecimal digits.  \
 If the character is printable, it is not escaped."""
 
@@ -85,12 +86,12 @@ If the character is printable, it is not escaped."""
     else:
         return escape_char_to_hexadecimal(c)
 
-def literal(s):
+def literal(s: str) -> str:
     """Do not quote the string."""
 
     return s
 
-def shell_always(s):
+def shell_always(s: str) -> str:
     """Quote the string (in all cases) for a shell.  \
 Escape single quotes, and surround the result with single quotes."""
 
@@ -99,7 +100,7 @@ Escape single quotes, and surround the result with single quotes."""
 
     return "'" + s.replace(pattern, replacement) + "'"
 
-def shell(s):
+def shell(s: str) -> str:
     """Quote the string (in some cases) for a shell.  \
 If the string contains special characters specified by the POSIX standard, or braces, then quote the string for a shell.  \
 <https://pubs.opengroup.org/onlinepubs/9699919799/utilities/V3_chap02.html#tag_18_02>"""
@@ -111,7 +112,7 @@ If the string contains special characters specified by the POSIX standard, or br
     else:
         return s
 
-def escape(s):
+def escape(s: str) -> str:
     """Escape non-printable characters, spaces, and backslashes."""
 
     # Escape spaces and backslashes.
@@ -123,7 +124,7 @@ def escape(s):
     # Escape non-printable characters.
     pattern2 = re.compile('([^\x20-\x7E])')
 
-    def replacement2(match_object):
+    def replacement2(match_object: re.Match[str]) -> str:
         '''Replacement function.'''
         return escape_char_to_octal(match_object.group(1))
 
@@ -131,7 +132,7 @@ def escape(s):
 
     return s
 
-def cstr(s):
+def cstr(s: str) -> str:
     """Quote the string for a C string literal.  \
 Escape non-printable characters, double quotes, and backslashes, and surround the result with double quotes."""
 
@@ -144,7 +145,7 @@ Escape non-printable characters, double quotes, and backslashes, and surround th
     # Escape non-printable characters.
     pattern2 = re.compile('([^\x20-\x7E])')
 
-    def replacement2(match_object):
+    def replacement2(match_object: re.Match[str]) -> str:
         '''Replacement function.'''
         return escape_char_to_octal(match_object.group(1))
 
@@ -153,7 +154,7 @@ Escape non-printable characters, double quotes, and backslashes, and surround th
     # Surround the result with double quotes.
     return '"' + s + '"'
 
-def cstr_maybe(s):
+def cstr_maybe(s: str) -> str:
     """Quote the string (in some cases) for a C string literal.  \
 Escape non-printable characters, double quotes, and backslashes, and surround the result with double quotes.  \
 If no characters were escaped, the original string is returned."""
@@ -169,7 +170,7 @@ If no characters were escaped, the original string is returned."""
     else:
         return s
 
-def pcre(s):
+def pcre(s: str) -> str:
     """Escape non-alphanumeric characters and non-underscore characters for a Perl Compatible Regular Expression (PCRE)."""
 
     pattern = re.compile('([^A-Za-z0-9_])')
@@ -177,7 +178,7 @@ def pcre(s):
 
     return pattern.sub(replacement, s)
 
-def csv(s, field_separator = ',', record_separator = '\n'):
+def csv(s: str, field_separator: str = ',', record_separator: str = '\n') -> str:
     """Quote the string (in some cases) for a CSV field.  \
 If the string contains a double quote, then escape double quotes, and surround the result with double quotes.  \
 If the string contains a field separator, contains a record separator, begins with whitespace, or ends with whitespace, then surround the result with double quotes."""
@@ -193,7 +194,7 @@ If the string contains a field separator, contains a record separator, begins wi
 
     return s
 
-quoting_style_to_function_map = {
+quoting_style_to_function_map: dict[str, Callable[[str], str]] = {
     'literal'      : literal     ,
     'shell-always' : shell_always,
     'shell'        : shell       ,
@@ -204,7 +205,7 @@ quoting_style_to_function_map = {
     'csv'          : csv         ,
 }
 
-def quote(s, quoting_style):
+def quote(s: str, quoting_style: str) -> str:
     '''Quote the string with the quoting style.'''
 
     if quoting_style in quoting_style_to_function_map:
@@ -266,18 +267,18 @@ def main(argv: list[str] | None = None) -> int | None:
     quoting_style = args.quoting_style
     delimiter = args.delimiter
 
-    def print_error(s):
+    def print_error(s: object) -> None:
         """Print the error message."""
         print(f"Error: {s}", file=sys.stderr)
 
-    def quote_lines(lines):
+    def quote_lines(lines: Iterable[str]) -> None:
 
         quote_function = quoting_style_to_function_map[quoting_style]
 
         for line in lines:
             print(quote_function(line.rstrip(delimiter)), end=delimiter)
 
-    def quote_file_data(file_data):
+    def quote_file_data(file_data: str) -> None:
 
         lines = file_data.split(delimiter)
 
