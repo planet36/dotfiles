@@ -224,8 +224,8 @@ math_expr_list = (
     '1 / log10(e)',
     '1 / log10(pi)',
 
-    'gamma(1 / 3)',
-    'gamma(2 / 3)',
+    'gamma(_1 / 3)',
+    'gamma(_2 / 3)',
 
     '180 / pi',
     'pi / 180',
