@@ -11,7 +11,7 @@ Calculate the DPI of a display from its resolution and diagonal size.
 
 __author__ = 'Steven Ward'
 __license__ = 'MPL-2.0'
-__version__ = '2026-07-12'
+__version__ = '2026-12-11'
 
 import argparse
 import math
@@ -49,8 +49,8 @@ def positive_int(s: str) -> int:
 
 def positive_float(s: str) -> float:
     value = float(s)
-    if value <= 0:
-        raise argparse.ArgumentTypeError("must be > 0")
+    if not (math.isfinite(value) and value > 0):
+        raise argparse.ArgumentTypeError("must be finite and > 0")
     return value
 
 
