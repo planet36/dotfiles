@@ -3,11 +3,11 @@
 # SPDX-License-Identifier: MPL-2.0
 
 r'''
-Signal-driven terminal stopwatch and Stopwatch class.
+Signal-driven terminal stopwatch.
 
-Run as a script, timing starts immediately and continues until a signal
-ends it.  The keystrokes below work because the terminal turns them into
-signals.  Each signal is also deliverable with kill(1).
+Timing starts immediately and continues until a signal ends it.  The
+keystrokes below work because the terminal turns them into signals.
+Each signal is also deliverable with kill(1).
 
     CTRL-z  SIGTSTP  stop if running, start if not
     CTRL-\  SIGQUIT  close the current lap and print it
@@ -21,7 +21,7 @@ neither, so a stopwatch stopped for an hour resumes where it left off.
 Times go to stdout and status markers go to stderr.  Redirecting
 stdout therefore captures the timings alone.
 
-    stopwatch.py > laps.txt
+    stopwatch > laps.txt
 
 A reader on the other end of a pipe may exit first, as head(1) does.
 The next write then ends the program with status 141.
@@ -29,8 +29,6 @@ The next write then ends the program with status 141.
 Catching SIGTSTP costs the usual CTRL-z suspend.  Send SIGSTOP from
 another terminal to suspend the process.  Timing uses a monotonic clock,
 so it is unaffected by changes to the system clock.
-
-Import Stopwatch to time something without the signal interface.
 '''
 
 __author__ = 'Steven Ward'
