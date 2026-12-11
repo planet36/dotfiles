@@ -13,6 +13,7 @@ __license__ = 'MPL-2.0'
 
 from collections import UserDict
 
+
 # pylint: disable=missing-class-docstring
 class bidict(UserDict):
 

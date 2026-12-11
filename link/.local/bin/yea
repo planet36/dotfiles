@@ -21,6 +21,7 @@ import enum
 import os
 import signal
 import sys
+
 try:
     from number_str_to_decimal import number_str_to_decimal
     imported_module_number_str_to_decimal = True

@@ -11,7 +11,9 @@ Round numbers half away from zero using Decimal.
 __author__ = 'Steven Ward'
 __license__ = 'MPL-2.0'
 
-from decimal import Decimal as D, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP
+from decimal import Decimal as D
+
 
 # https://docs.python.org/3/library/decimal.html#decimal.Decimal.to_integral_value
 def round_half_up(x) -> D:

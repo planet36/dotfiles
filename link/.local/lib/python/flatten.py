@@ -14,6 +14,7 @@ https://stackoverflow.com/questions/952914/how-do-i-make-a-flat-list-out-of-a-li
 from collections.abc import Iterable, Iterator
 from typing import Any
 
+
 def flatten(iterable: Iterable[Any]) -> Iterator[Any]:
     '''Flatten the iterable.'''
     if isinstance(iterable, dict):

@@ -13,11 +13,11 @@ python3 generate-gcc-machine-modes-typedefs.py > gcc-machine-modes-typedefs.hpp
 __author__ = 'Steven Ward'
 __license__ = 'MPL-2.0'
 
-from dataclasses import dataclass, field
 import datetime as dt
 import os.path
 import platform
 import subprocess
+from dataclasses import dataclass, field
 
 now = dt.datetime.now(dt.UTC)
 brief_description = 'typedefs for GCC machine modes'

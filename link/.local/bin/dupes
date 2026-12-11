@@ -30,9 +30,9 @@ import stat
 import sys
 import typing
 
-from flatten import flatten
 import natcmp
 import number_prefix
+from flatten import flatten
 
 # Restore default SIGPIPE handling so broken pipes terminate silently, as in C.
 signal.signal(signal.SIGPIPE, signal.SIG_DFL)

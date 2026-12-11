@@ -17,7 +17,6 @@ __version__ = '2026-11-04'
 
 import argparse
 import codecs
-from collections.abc import Callable, Sequence
 import enum
 import io
 import math
@@ -28,6 +27,7 @@ import select
 import signal
 import sys
 import typing
+from collections.abc import Callable, Sequence
 
 import hsluv
 

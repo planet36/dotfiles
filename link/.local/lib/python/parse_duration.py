@@ -9,8 +9,8 @@ __all__ = ['parse_duration']
 __author__ = 'Steven Ward'
 __license__ = 'MPL-2.0'
 
-from datetime import timedelta
 import re
+from datetime import timedelta
 
 from number_pattern import FLOAT_FIXED
 
