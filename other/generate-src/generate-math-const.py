@@ -345,13 +345,8 @@ def generate_math_const(x: dict | str) -> None:
     else:
         raise TypeError('The list must contain dicts or strings')
 
-    #val64 = gmpy2.mpfr(val, precision=gmpy2.ieee(64).precision)
-    #val128 = gmpy2.mpfr(val, precision=gmpy2.ieee(128).precision)
-    #val256 = gmpy2.mpfr(val, binary256_precision)
-
     dec_str = None
     try:
-        #dec_str = ('{:.' + str(binary192_digits10) + 'NG}').format(val)
         dec_str = f'{val:.{binary192_digits10}NG}'
     except ValueError:
         print(f'# {val=} ({type(val)})')
