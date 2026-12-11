@@ -10,35 +10,35 @@ import re
 
 __author__ = 'Steven Ward'
 __license__ = 'MPL-2.0'
-__version__ = '2025-09-22'
+__version__ = '2026-12-11'
 
 # https://en.wikipedia.org/wiki/Unit_prefix
 # https://en.wikipedia.org/wiki/Metric_prefix
 # https://en.wikipedia.org/wiki/Binary_prefix
 UNIT_PREFIXES_TO_MAGNITUDE = {
     # SI
-    'k': decimal.Decimal(10)**3,   # kilo
-    'M': decimal.Decimal(10)**6,   # mega
-    'G': decimal.Decimal(10)**9,   # giga
-    'T': decimal.Decimal(10)**12,  # tera
-    'P': decimal.Decimal(10)**15,  # peta
-    'E': decimal.Decimal(10)**18,  # exa
-    'Z': decimal.Decimal(10)**21,  # zetta
-    'Y': decimal.Decimal(10)**24,  # yotta
-    'R': decimal.Decimal(10)**27,  # ronna
-    'Q': decimal.Decimal(10)**30,  # quetta
+    'k': decimal.Decimal(10**3),   # kilo
+    'M': decimal.Decimal(10**6),   # mega
+    'G': decimal.Decimal(10**9),   # giga
+    'T': decimal.Decimal(10**12),  # tera
+    'P': decimal.Decimal(10**15),  # peta
+    'E': decimal.Decimal(10**18),  # exa
+    'Z': decimal.Decimal(10**21),  # zetta
+    'Y': decimal.Decimal(10**24),  # yotta
+    'R': decimal.Decimal(10**27),  # ronna
+    'Q': decimal.Decimal(10**30),  # quetta
 
     # IEC
-    'Ki': decimal.Decimal(2)**10,  # kibi
-    'Mi': decimal.Decimal(2)**20,  # mebi
-    'Gi': decimal.Decimal(2)**30,  # gibi
-    'Ti': decimal.Decimal(2)**40,  # tebi
-    'Pi': decimal.Decimal(2)**50,  # pebi
-    'Ei': decimal.Decimal(2)**60,  # exbi
-    'Zi': decimal.Decimal(2)**70,  # zebi
-    'Yi': decimal.Decimal(2)**80,  # yobi
-    'Ri': decimal.Decimal(2)**90,  # robi
-    'Qi': decimal.Decimal(2)**100, # quebi
+    'Ki': decimal.Decimal(2**10),  # kibi
+    'Mi': decimal.Decimal(2**20),  # mebi
+    'Gi': decimal.Decimal(2**30),  # gibi
+    'Ti': decimal.Decimal(2**40),  # tebi
+    'Pi': decimal.Decimal(2**50),  # pebi
+    'Ei': decimal.Decimal(2**60),  # exbi
+    'Zi': decimal.Decimal(2**70),  # zebi
+    'Yi': decimal.Decimal(2**80),  # yobi
+    'Ri': decimal.Decimal(2**90),  # robi
+    'Qi': decimal.Decimal(2**100), # quebi
 }
 
 PATTERN_VALUE_PREFIX = re.compile(
