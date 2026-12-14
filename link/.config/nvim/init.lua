@@ -59,7 +59,7 @@ vim.o.number = true
 -- {{{ Wrap
 
 vim.o.wrap = true
-vim.opt.diffopt:append("followwrap") -- stop diff mode from forcing wrap off
+vim.opt.diffopt:append('followwrap') -- stop diff mode from forcing wrap off
 
 -- }}}
 
@@ -200,8 +200,8 @@ vim.api.nvim_create_autocmd('FileType', {
 
 -- {{{ Clear readonly on buffers opened in diff mode
 
-vim.api.nvim_create_autocmd("VimEnter", {
-  desc = "Clear readonly on buffers opened in diff mode",
+vim.api.nvim_create_autocmd('VimEnter', {
+  desc = 'Clear readonly on buffers opened in diff mode',
   callback = function()
     for _, win in ipairs(vim.api.nvim_list_wins()) do
       if vim.wo[win].diff then
@@ -224,10 +224,8 @@ vim.o.foldlevelstart = 99
 -- {{{ Highlight on yank
 
 -- :h vim.hl.hl_op
-vim.api.nvim_create_autocmd("TextYankPost", {
-  callback = function()
-    vim.hl.hl_op({ timeout = 500 })
-  end,
+vim.api.nvim_create_autocmd('TextYankPost', {
+  callback = function() vim.hl.hl_op({ timeout = 500 }) end,
 })
 
 -- }}}
@@ -235,10 +233,8 @@ vim.api.nvim_create_autocmd("TextYankPost", {
 -- {{{ Highlight on put
 
 -- :h vim.hl.hl_op
-vim.api.nvim_create_autocmd("TextPutPost", {
-  callback = function()
-    vim.hl.hl_op({ timeout = 500 })
-  end,
+vim.api.nvim_create_autocmd('TextPutPost', {
+  callback = function() vim.hl.hl_op({ timeout = 500 }) end,
 })
 
 -- }}}
