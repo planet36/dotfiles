@@ -62,7 +62,7 @@ Alphabet (default: letters and digits):
       --exclude=CHARS      never use CHARS, even in a requirement
 
 Requirements:
-      --require=CHARS      use at least one of CHARS (repeatable)
+      --require=CHARS      use at least one of CHARS
       --upper              use at least one uppercase letter
       --lower              use at least one lowercase letter
       --digits             use at least one digit
@@ -77,7 +77,8 @@ Output:
 CHARS is a list of literal characters, each one of the {len(VISIBLE)} visible ASCII
 characters, so 'a-z' means the three characters 'a', '-', and 'z'.  Use
 the flags for whole classes.  Quote CHARS for the shell, and write one
-that starts with '-' as --require='-_'.
+that starts with '-' as --require='-_'.  Options that take CHARS may be
+repeated.  Each --require is a separate requirement, and the others add up.
 
 Examples:
   {PROGRAM_NAME} --upper --lower --digits --special
