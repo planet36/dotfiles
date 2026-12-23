@@ -147,7 +147,7 @@ def parse_chars(option: str, chars: str) -> frozenset[str]:
             raise ValueError(f"{option}: {char!r} is not a visible ASCII character")
     if chars.strip('[:]').lower() in CLASS_NAMES:
         raise ValueError(f"{option}: '{chars}' is a class name, "
-            "but CHARS is read as literal characters.")
+            "but CHARS is read as literal characters")
     return frozenset(chars)
 
 
