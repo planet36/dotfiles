@@ -1,0 +1,249 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: Steven Ward
+# SPDX-License-Identifier: MPL-2.0
+
+"""Print random passwords that meet the composition rules of a site."""
+
+__author__ = 'Steven Ward'
+__license__ = 'MPL-2.0'
+__version__ = '2026-12-23'
+
+import argparse
+import itertools
+import math
+import secrets
+import signal
+import string
+import sys
+from collections.abc import Sequence
+from typing import NoReturn
+
+PROGRAM_NAME = 'pygen'
+
+DEFAULT_LENGTH = 16
+# Without a cap, a mistyped LENGTH builds a string until the kernel kills the process for
+# running out of memory, which takes minutes and seldom raises MemoryError first.
+MAX_LENGTH = 256
+
+# Requirements that fewer than 1 try in this many would meet are an error.
+MAX_AVERAGE_TRIES = 10_000
+
+VISIBLE = frozenset(string.ascii_letters + string.digits + string.punctuation)
+
+# These make up the default alphabet, and each has a flag to require it and one to remove it.
+DEFAULT_CLASSES = {
+    'upper': string.ascii_uppercase,
+    'lower': string.ascii_lowercase,
+    'digits': string.digits,
+}
+
+# Many sites reject other symbols, so adding one here makes more passwords fail.
+SPECIAL = '!#$%&@'
+
+# CHARS is literal, so one of these names is almost certainly a mistake.
+CLASS_NAMES = frozenset((
+    'alnum', 'alpha', 'blank', 'cntrl', 'digit', 'graph', 'lower', 'print', 'punct', 'space',
+    'upper', 'xdigit', 'word', 'digits', 'special',
+))
+
+HELP = f"""\
+Usage: {PROGRAM_NAME} [OPTION]... [LENGTH]
+Print random passwords of LENGTH characters (default {DEFAULT_LENGTH}, at most {MAX_LENGTH}).
+
+Each character is drawn at random from the alphabet.  A password that
+misses a requirement is discarded and drawn again, so every password
+that meets the requirements is equally likely.
+
+Alphabet (default: letters and digits):
+      --no-upper           leave out uppercase letters
+      --no-lower           leave out lowercase letters
+      --no-digits          leave out digits
+      --allow=CHARS        also use CHARS
+      --exclude=CHARS      never use CHARS, even in a requirement
+
+Requirements:
+      --require=CHARS      use at least one of CHARS (repeatable)
+      --upper              use at least one uppercase letter
+      --lower              use at least one lowercase letter
+      --digits             use at least one digit
+      --special            same as --require '{SPECIAL}'
+
+Output:
+  -N, --num-passwords=NUM  print NUM passwords, one per line (default 1)
+  -v, --verbose            describe the alphabet and entropy on stderr
+  -h, --help               print this help and exit
+  -V, --version            print the version and exit
+
+CHARS is a list of literal characters, each one of the {len(VISIBLE)} visible ASCII
+characters, so 'a-z' means the three characters 'a', '-', and 'z'.  Use
+the flags for whole classes.  Quote CHARS for the shell, and write one
+that starts with '-' as --require='-_'.
+
+Examples:
+  {PROGRAM_NAME} --upper --lower --digits --special
+      {DEFAULT_LENGTH} characters with at least one of each class
+  {PROGRAM_NAME} --exclude 0O1lI --require '!#$' 12
+      12 characters without look-alikes, with at least one of ! # $
+  {PROGRAM_NAME} --no-upper --no-lower 6
+      a 6-digit PIN
+  {PROGRAM_NAME} --no-upper --no-lower --allow abcdef -N 5 32
+      five 32-character lowercase hexadecimal strings
+"""
+
+# The option that made the requirement, and the characters that meet it.
+type Requirement = tuple[str, frozenset[str]]
+
+
+class ArgumentParser(argparse.ArgumentParser):
+    """Argument parser with this program's own help text and error format."""
+
+    def format_help(self) -> str:
+        return HELP
+
+    def error(self, message: str) -> NoReturn:
+        print(f"Error: {message}", file=sys.stderr)
+        print(f"Try '{self.prog} --help' for more information.", file=sys.stderr)
+        sys.exit(1)
+
+
+def make_parser() -> ArgumentParser:
+    """Build the command-line parser."""
+    parser = ArgumentParser(
+        prog=PROGRAM_NAME,
+        formatter_class=argparse.RawTextHelpFormatter)
+
+    parser.add_argument('-V', '--version', action='version',
+        version=f"%(prog)s {__version__}\nLicense: {__license__}\nWritten by {__author__}")
+    parser.add_argument('-v', '--verbose', action='store_true')
+    parser.add_argument('-N', '--num-passwords', type=int, default=1, metavar='NUM')
+
+    for name in DEFAULT_CLASSES:
+        parser.add_argument(f'--no-{name}', action='append_const', dest='removed', const=name,
+            default=[])
+    parser.add_argument('--allow', action='append', default=[], metavar='CHARS')
+    parser.add_argument('--exclude', action='append', default=[], metavar='CHARS')
+
+    # Each requirement is stored as a pair of the option and its characters.
+    parser.add_argument('--require', action='append', dest='required', default=[],
+        type=lambda chars: ('--require', chars), metavar='CHARS')
+    for name, chars in (*DEFAULT_CLASSES.items(), ('special', SPECIAL)):
+        parser.add_argument(f'--{name}', action='append_const', dest='required',
+            const=(f'--{name}', chars))
+
+    parser.add_argument('length', nargs='?', type=int, default=DEFAULT_LENGTH,
+        metavar='LENGTH')
+
+    return parser
+
+
+def parse_chars(option: str, chars: str) -> frozenset[str]:
+    """Return the set of characters in chars, which was given to option."""
+    if not chars:
+        raise ValueError(f"{option}: CHARS is empty")
+    for char in chars:
+        if char not in VISIBLE:
+            raise ValueError(f"{option}: {char!r} is not a visible ASCII character")
+    if chars.strip('[:]').lower() in CLASS_NAMES:
+        raise ValueError(f"{option}: '{chars}' is a class name, "
+            "but CHARS is read as literal characters.")
+    return frozenset(chars)
+
+
+def combine_sets(args: argparse.Namespace) -> tuple[frozenset[str], list[Requirement]]:
+    """Return the alphabet and the requirements that the options describe."""
+    required = [(option, parse_chars(option, chars)) for option, chars in args.required]
+    allowed = [parse_chars('--allow', chars) for chars in args.allow]
+    excluded = frozenset().union(*(parse_chars('--exclude', chars) for chars in args.exclude))
+
+    for name in args.removed:
+        if any(option == f'--{name}' for option, _ in required):
+            raise ValueError(f"--no-{name} may not be used with --{name}")
+
+    default = [frozenset(chars) for name, chars in DEFAULT_CLASSES.items()
+        if name not in args.removed]
+    alphabet = frozenset().union(*default, *allowed, *(chars for _, chars in required))
+    alphabet -= excluded
+    required = [(option, chars - excluded) for option, chars in required]
+
+    for option, chars in required:
+        if not chars:
+            raise ValueError(f"{option}: no characters left after --exclude")
+    if not alphabet:
+        raise ValueError("the alphabet is empty")
+
+    return alphabet, required
+
+
+def count_valid(alphabet: frozenset[str], required: Sequence[frozenset[str]],
+                length: int) -> int:
+    """Count the passwords that meet every requirement, by inclusion-exclusion."""
+    return sum((-1)**n * len(alphabet.difference(*missing))**length
+        for n in range(len(required) + 1)
+        for missing in itertools.combinations(required, n))
+
+
+def generate(alphabet: str, required: Sequence[frozenset[str]], length: int) -> str:
+    """Return a random password, uniform over those that meet every requirement."""
+    # Repairing a password that misses a requirement, rather than drawing a whole new one,
+    # would make some passwords likelier than others.
+    while True:
+        password = ''.join(secrets.choice(alphabet) for _ in range(length))
+        if not any(chars.isdisjoint(password) for chars in required):
+            return password
+
+
+def print_report(alphabet: str, required: Sequence[Requirement], valid: int,
+                 total: int) -> None:
+    """Describe the alphabet, the requirements, and the entropy on stderr."""
+    print(f"alphabet: {len(alphabet)} characters: {alphabet}", file=sys.stderr)
+    for option, chars in required:
+        print(f"required by {option}: {len(chars)} characters: {''.join(sorted(chars))}",
+            file=sys.stderr)
+    # The counts can exceed the range of a float.  math.log2 and the division of one integer
+    # by another accept them, but float() would not.
+    print(f"entropy: {math.log2(valid):.2f} bits "
+        f"({math.log2(total):.2f} without the requirements), "
+        f"{valid / total:.1%} of tries accepted", file=sys.stderr)
+
+
+def main(argv: list[str] | None = None) -> int:
+    """Run the program with the arguments argv, and return the exit status."""
+
+    # Python ignores SIGPIPE, which turns a closed pipe into a BrokenPipeError.  The default
+    # action ends the program quietly, as it does for other filters.
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+
+    parser = make_parser()
+    args = parser.parse_args(argv)
+    length: int = args.length
+    num_passwords: int = args.num_passwords
+
+    if not 1 <= length <= MAX_LENGTH:
+        parser.error(f"LENGTH must be from 1 to {MAX_LENGTH}, but got {length}")
+    if num_passwords < 1:
+        parser.error(f"NUM must be at least 1, but got {num_passwords}")
+
+    try:
+        alphabet_set, required = combine_sets(args)
+    except ValueError as err:
+        parser.error(str(err))
+
+    alphabet = ''.join(sorted(alphabet_set))
+    required_sets = [chars for _, chars in required]
+
+    valid = count_valid(alphabet_set, required_sets, length)
+    total = len(alphabet)**length
+    if valid * MAX_AVERAGE_TRIES < total:
+        parser.error(f"the requirements are too strict for a LENGTH of {length}")
+
+    if args.verbose:
+        print_report(alphabet, required, valid, total)
+
+    for _ in range(num_passwords):
+        print(generate(alphabet, required_sets, length))
+
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
