@@ -111,22 +111,23 @@ def make_parser() -> ArgumentParser:
     """Build the command-line parser."""
     parser = ArgumentParser(
         prog=PROGRAM_NAME,
+        # The help text is fixed, but --version needs this to keep its line breaks.
         formatter_class=argparse.RawTextHelpFormatter)
 
     parser.add_argument('-V', '--version', action='version',
         version=f"%(prog)s {__version__}\nLicense: {__license__}\nWritten by {__author__}")
     parser.add_argument('-v', '--verbose', action='store_true')
-    parser.add_argument('-N', '--num-passwords', type=int, default=1, metavar='NUM')
+    parser.add_argument('-N', '--num-passwords', type=int, default=1)
 
     for name in DEFAULT_CLASSES:
         parser.add_argument(f'--no-{name}', action='append_const', dest='removed', const=name,
             default=[])
-    parser.add_argument('--allow', action='append', default=[], metavar='CHARS')
-    parser.add_argument('--exclude', action='append', default=[], metavar='CHARS')
+    parser.add_argument('--allow', action='append', default=[])
+    parser.add_argument('--exclude', action='append', default=[])
 
     # Each requirement is stored as a pair of the option and its characters.
     parser.add_argument('--require', action='append', dest='required', default=[],
-        type=lambda chars: ('--require', chars), metavar='CHARS')
+        type=lambda chars: ('--require', chars))
     for name, chars in (*DEFAULT_CLASSES.items(), ('special', SPECIAL)):
         parser.add_argument(f'--{name}', action='append_const', dest='required',
             const=(f'--{name}', chars))
