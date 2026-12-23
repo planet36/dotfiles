@@ -213,6 +213,8 @@ def main(argv: list[str] | None = None) -> int:
     # Python ignores SIGPIPE, which turns a closed pipe into a BrokenPipeError.  The default
     # action ends the program quietly, as it does for other filters.
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    # Likewise, end on Ctrl-C without a traceback.
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
 
     parser = make_parser()
     args = parser.parse_args(argv)
