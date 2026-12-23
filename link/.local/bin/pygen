@@ -197,15 +197,16 @@ def generate(alphabet: str, required: Sequence[frozenset[str]], length: int) -> 
 def print_report(alphabet: str, required: Sequence[Requirement], valid: int,
                  total: int) -> None:
     """Describe the alphabet, the requirements, and the entropy on stderr."""
-    print(f"alphabet: {len(alphabet)} characters: {alphabet}", file=sys.stderr)
+    print(f"alphabet ({len(alphabet)}): {alphabet}", file=sys.stderr)
     for option, chars in required:
-        print(f"required by {option}: {len(chars)} characters: {''.join(sorted(chars))}",
-            file=sys.stderr)
+        print(f"required by {option} ({len(chars)}): {''.join(sorted(chars))}", file=sys.stderr)
     # The counts can exceed the range of a float.  math.log2 and the division of one integer
     # by another accept them, but float() would not.
-    print(f"entropy: {math.log2(valid):.2f} bits "
-        f"({math.log2(total):.2f} without the requirements), "
-        f"{valid / total:.1%} of tries accepted", file=sys.stderr)
+    entropy = f"entropy: {math.log2(valid):.2f} bits"
+    if required:
+        entropy += (f" ({math.log2(total):.2f} without the requirements), "
+            f"{valid / total:.1%} of tries accepted")
+    print(entropy, file=sys.stderr)
 
 
 def main(argv: list[str] | None = None) -> int:
