@@ -133,7 +133,7 @@ placeholder.
 
 - Cover everything the next session needs and nothing it doesn't.  Every sentence should help
   it act.
-- Leave out what CLAUDE.md or memory already says.  The next session loads both.
+- Leave out what AGENTS.md, CLAUDE.md, or memory already says.  The next session loads both.
 - Use concrete file paths, symbol names, and line numbers instead of vague references.
 - Write "Next steps" as proposals that a future session must get approved before acting on, not
   as instructions it may execute.  Do not pre-declare commits or other irreversible actions.

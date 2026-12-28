@@ -13,7 +13,7 @@ If $ARGUMENTS is empty, ask the user which files to review, and wait for the ans
 
 Re-read each file in $ARGUMENTS before doing anything else.  Do not rely on any cached content.
 
-Check CLAUDE.md and memory before reviewing.  Skip a vendored file, or report a defect in one as a fix to make upstream.  Do not re-raise anything memory marks as intentional.
+Check AGENTS.md or CLAUDE.md, and memory, before reviewing.  Skip a vendored file, or report a defect in one as a fix to make upstream.  Do not re-raise anything memory marks as intentional.
 
 Before reading the code, run the repo's checks on each file where they are installed, and use their output as the baseline for the review.
 
@@ -39,7 +39,7 @@ Prove each logic error, off-by-one error, or unhandled input before reporting it
 - Parameter order, or the choice of positional or keyword-only parameters, that departs from the rest of the file and the project
 - A return value that signals "no result" with `None` in one place and an empty list or dict in another
 - Line length, judged by the limit the project and its linters set rather than PEP 8's 79 columns
-- The conventions in CLAUDE.md, such as the module-level metadata and the shape of `main()`
+- The conventions in AGENTS.md or CLAUDE.md, such as the module-level metadata and the shape of `main()`
 - Dead code, overly complex nested logic, or redundant loops
 
 ### 3. Performance and resource use
@@ -68,7 +68,7 @@ Do not flag these when the command and all its arguments are fully literal, or w
 
 - A module docstring, `-h` text, or usage string that no longer matches the behavior
 - A function, class, or method docstring that disagrees with its signature or behavior, such as a wrong parameter name or a stale description
-- Any README or CLAUDE.md that documents the file and has gone stale
+- Any README, AGENTS.md, or CLAUDE.md that documents the file and has gone stale
 
 ## Report
 

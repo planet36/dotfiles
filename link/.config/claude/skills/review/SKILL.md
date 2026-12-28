@@ -1,6 +1,6 @@
 ---
 name: review
-description: Review C/C++ source files for bugs, memory leaks, include audit issues, API consistency, constexpr and noexcept opportunities, performance, documentation, security issues, and stale README or CLAUDE.md text
+description: Review C/C++ source files for bugs, memory leaks, include audit issues, API consistency, constexpr and noexcept opportunities, performance, documentation, security issues, and stale README, AGENTS.md, or CLAUDE.md text
 argument-hint: <file-path>...
 disable-model-invocation: true
 ---
@@ -9,13 +9,13 @@ If $ARGUMENTS is empty, ask the user which files to review, and wait for the ans
 
 Re-read each file in $ARGUMENTS before doing anything else.  Do not rely on any cached content.
 
-Check CLAUDE.md and memory before reviewing.  A vendored file, or a copy synced from another repo, is fixed upstream, so report a defect in one as a fix to make there.  Honor inline suppressions such as `// NOLINT`, and do not re-raise anything memory marks as intentional.
+Check AGENTS.md or CLAUDE.md, and memory, before reviewing.  A vendored file, or a copy synced from another repo, is fixed upstream, so report a defect in one as a fix to make there.  Honor inline suppressions such as `// NOLINT`, and do not re-raise anything memory marks as intentional.
 
 ## Baseline
 
 Run the repo's checks on each file before reading the code, and use their output as the baseline for the review.
 
-- If CLAUDE.md names a build or lint command for the file, use it.
+- If AGENTS.md or CLAUDE.md names a build or lint command for the file, use it.
 - Otherwise, from the header's directory, compile it as its own translation unit with `printf '#include "%s"\n' <file> | $CXX $CPPFLAGS $CXXFLAGS -x c++ -fsyntax-only -`, using `$CC`, `$CFLAGS`, and `-x c` for a `.h` file.  Then run `clang-tidy <file> -- $CPPFLAGS $CXXFLAGS`, or `$CFLAGS` for C.
 - Judge each check by its output, not its exit status, since a Makefile recipe may ignore errors.
 - Report only the diagnostics that memory does not already record as accepted.
@@ -63,7 +63,7 @@ Review each file for the following, in order.  The C++-only checks, such as cons
    - Sensitive data, such as a key or secret, left in memory longer than necessary
    - A cryptographically weak primitive or RNG
 
-9. **Stale documentation elsewhere.**  Look for any README or CLAUDE.md that documents the reviewed files and describes usage, options, or behavior that no longer matches the code.
+9. **Stale documentation elsewhere.**  Look for any README, AGENTS.md, or CLAUDE.md that documents the reviewed files and describes usage, options, or behavior that no longer matches the code.
 
 ## Report
 

@@ -44,8 +44,8 @@ Review what is committed, never the working tree.
 Do not review files that are copied from, or controlled by, an external repo or upstream
 project.  These sources identify them.
 
-- The project's CLAUDE.md files, root and nested, and memory may name vendored files or files
-  synced from other repos.
+- The project's AGENTS.md or CLAUDE.md files, root and nested, and memory may name vendored
+  files or files synced from other repos.
 - A commit message in the range may say "Sync with <repo>" or "Update from upstream".
 - A file header may name another author, license, or upstream source.
 
@@ -77,7 +77,7 @@ the report.
 ### Inconsistencies
 
 - The change against the rest of the file and the repo, such as naming, parameter ordering,
-  return conventions, and the conventions in CLAUDE.md
+  return conventions, and the conventions in AGENTS.md or CLAUDE.md
 - Sibling files that do the same thing but were not updated to match
 - Changed comments and doc blocks, and the commit messages in the range, checked against the
   repo's prose style guide, such as COMMENT-STYLE.md, if it has one
@@ -112,8 +112,8 @@ the report.
 
 ### Documentation to update
 
-- README files, CLAUDE.md files, doc comments, `-h` help text, usage strings, and comments that
-  no longer match the committed behavior
+- README files, AGENTS.md or CLAUDE.md files, doc comments, `-h` help text, usage strings, and
+  comments that no longer match the committed behavior
 - In C and C++, a doc comment whose `\param`, `\return`, or `\pre` no longer matches the
   signature or behavior
 
@@ -127,9 +127,9 @@ Do not flag a TODO comment as unfinished work.
 Do not manufacture concerns.  Honor inline suppressions (`# noqa`, `# pylint: disable=`,
 `// NOLINT`) and anything memory marks as intentional.
 
-If CLAUDE.md names a verification command for a changed file type, such as `shellcheck` for a
-shell script, it may be run.  Run it only when that file has no uncommitted changes, which
-`git status --short <path>` shows, since the tools read the working tree.
+If AGENTS.md or CLAUDE.md names a verification command for a changed file type, such as
+`shellcheck` for a shell script, it may be run.  Run it only when that file has no uncommitted
+changes, which `git status --short <path>` shows, since the tools read the working tree.
 
 ## 5. Report
 
