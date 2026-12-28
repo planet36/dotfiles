@@ -1,21 +1,50 @@
 #!/usr/bin/env bash
 
+# Based on dseq by Jeroen Janssens
 # https://github.com/jeroenjanssens/dsutils/blob/master/dseq
 # https://www.johndcook.com/blog/2023/08/03/date-sequence/
 
-# dseq: generate sequence of dates relative to today.
-#
-# Usage: dseq LAST
-#    or: dseq FIRST LAST
-#    or: dseq FIRST INCREMENT LAST
-#
-# Example usage:
-# $ dseq 1       # tomorrow
-# $ dseq 0 0     # today
-# $ dseq 7       # next 7 days
-# $ dseq -2 0    # day before yesterday till today
-# $ dseq 1 7 365 # tomorrow and then every week for a year
-#
-# Author: Jeroen Janssens
+function print_help
+{
+    cat <<EOT
+Usage: dseq LAST
+   or: dseq FIRST LAST
+   or: dseq FIRST INCREMENT LAST
 
-seq -f "%g day" "$@" | date --file - +%F
+Generate a sequence of dates relative to today.
+
+FIRST, INCREMENT, and LAST are whole numbers of days.
+FIRST and INCREMENT default to 1.
+
+Examples:
+  dseq 1        # tomorrow
+  dseq 0 0      # today
+  dseq 7        # next 7 days
+  dseq -2 0     # day before yesterday till today
+  dseq 1 7 365  # tomorrow and then every week for a year
+EOT
+}
+
+function die
+{
+    printf 'dseq: %s\nTry "dseq --help" for more information.\n' "$1" 1>&2
+    exit 1
+}
+
+if [[ "$1" == -h || "$1" == --help ]]
+then
+    print_help
+    exit
+fi
+
+(( $# >= 1 && $# <= 3 )) || die "expected 1 to 3 arguments, got $#"
+
+for ARG in "$@"
+do
+    [[ "$ARG" =~ ^[+-]?[[:digit:]]+$ ]] || die "not a whole number: '$ARG'"
+done
+
+(( $# < 3 )) || [[ "$2" =~ [1-9] ]] || die 'INCREMENT must not be 0'
+
+set -o pipefail
+seq -f '%.0f day' -- "$@" | date --file=- +%F

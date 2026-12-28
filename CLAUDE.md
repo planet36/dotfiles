@@ -85,7 +85,7 @@ review.
   `make` never defines `DEBUG`, so to check that code, instantiate it in a test program built
   with `-DDEBUG`.
 - A few files are vendored copies kept in sync with upstream, such as `lib/python/hsluv.py`,
-  `bin/unimatrix`, `bin/wttr`, and `bin/dseq`.  Make only upstream-reconciliation edits there,
+  `bin/unimatrix`, and `bin/wttr`.  Make only upstream-reconciliation edits there,
   never local lint or style fixes, and exclude them from repo-wide sweeps.
 - Some headers in `link/.local/include/` are copies of headers in the Castella and
   prng-test-bench repos, which `link/.local/src/Makefile` clones into `~/.local/src/`.  Treat
