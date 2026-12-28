@@ -16,6 +16,8 @@ export CXX=g++
 
 export CLAUDE_CONFIG_DIR="$XDG_CONFIG_HOME"/claude
 
+export CODEX_HOME="$XDG_CONFIG_HOME"/codex
+
 export EDITOR=nvim
 export VISUAL=nvim
 
