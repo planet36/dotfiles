@@ -1,7 +1,6 @@
-# CLAUDE.md
+# build-local
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this
-directory.
+This file provides guidance to coding agents when working with code in this directory.
 
 ## What this is
 
@@ -22,12 +21,12 @@ make install    # install to $DESTDIR$PREFIX/bin (PREFIX defaults to /usr/local)
 make uninstall
 ```
 
-The flags come from the environment, as the top-level CLAUDE.md describes.  The Makefiles add
-only `-MMD -MP`, so a shell that has not sourced `envvars.bash` builds with the wrong standard
-and warning set.  `cpuavgd`, `netrxavgd`, `nettxavgd`, and `printints` also include headers
-from `link/.local/include/`, which only the `-iquote` in `CPPFLAGS` can find.  To compile one
-file by hand, use `$CC $CPPFLAGS $CFLAGS` or `$CXX $CPPFLAGS $CXXFLAGS` rather than a bare
-`gcc`.
+The flags come from the environment, as the guidance file at the repo root describes.  The
+Makefiles add only `-MMD -MP`, so a shell that has not sourced `envvars.bash` builds with the
+wrong standard and warning set.  `cpuavgd`, `netrxavgd`, `nettxavgd`, and `printints` also
+include headers from `link/.local/include/`, which only the `-iquote` in `CPPFLAGS` can find.
+To compile one file by hand, use `$CC $CPPFLAGS $CFLAGS` or `$CXX $CPPFLAGS $CXXFLAGS` rather
+than a bare `gcc`.
 
 There is no test suite.  A change is verified when it adds no compiler warning and no
 clang-tidy diagnostic, and the program still behaves as its `-h` text says.  Neither check is

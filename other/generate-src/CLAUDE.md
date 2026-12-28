@@ -1,7 +1,6 @@
-# CLAUDE.md
+# generate-src
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this
-directory.
+This file provides guidance to coding agents when working with code in this directory.
 
 ## What this is
 
@@ -38,8 +37,8 @@ outputs depend on the host or on upstream data.
 
 ## Verifying
 
-Verify a changed generator with the checks the top-level CLAUDE.md gives for Python and shell,
-then run it and read the diff of its output.  There is no test suite.
+Verify a changed generator with the checks that the guidance file at the repo root gives for
+Python and shell, then run it and read the diff of its output.  There is no test suite.
 
 ## Conventions
 

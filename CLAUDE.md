@@ -1,7 +1,6 @@
-# CLAUDE.md
+# dotfiles
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this
-repository.
+This file provides guidance to coding agents when working with code in this repository.
 
 ## What this is
 
@@ -21,7 +20,7 @@ and follow its rules.
 - `link/.local/src/Makefile` clones external repos (dwm, st, slstatus, PractRand, Castella, …)
   into `~/.local/src/` and builds the buildable ones.  None of them is this repo's own source.
 - `other/generate-src/` holds source-file generators, and `other/build-local/` holds small C
-  and C++ utilities and daemons.  **Each has its own CLAUDE.md.**
+  and C++ utilities and daemons.  **Each has its own guidance file, named like this one.**
 
 ## The environment coupling
 
@@ -60,7 +59,7 @@ comment in the file, such as `# pylint: disable=...`.
 - **clang-tidy.**  `make lint` runs `clang-tidy` with the `.clang-tidy` in that directory.
   Its output is not clean, because some diagnostics are accepted, so judge only new ones.
   Fix the code rather than loosening flags.
-- The two `other/` subtrees have their own build and verify commands, which their CLAUDE.md
+- The two `other/` subtrees have their own build and verify commands, which their guidance
   files give.
 
 The `/review` (C/C++) and `/review-py` (Python) skills wrap these checks into a structured
