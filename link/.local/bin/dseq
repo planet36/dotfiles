@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2020 Jeroen Janssens
+# SPDX-FileCopyrightText: Steven Ward
+# SPDX-License-Identifier: MIT
 
 # Based on dseq by Jeroen Janssens
 # https://github.com/jeroenjanssens/dsutils/blob/master/dseq
