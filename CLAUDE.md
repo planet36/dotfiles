@@ -13,12 +13,8 @@ Unless it is a dry run (`-n`), an install also runs `fc-cache` and byte-compiles
 `~/.local/lib/python/` at all three optimization levels.  The script refuses to run from the
 dotfiles directory or anywhere under it.
 
-Prose in comments, doc blocks, commit messages, and documentation files follows this guide:
-
-@COMMENT-STYLE.md
-
-A session started below the repo root may not have that import.  If the guide's rules are not
-in context, read `COMMENT-STYLE.md` before writing any of that prose.
+Before writing any prose, including code comments and chat replies, read @COMMENT-STYLE.md
+and follow its rules.
 
 ## Layout
 
