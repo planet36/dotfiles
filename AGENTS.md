@@ -12,8 +12,8 @@ Unless it is a dry run (`-n`), an install also runs `fc-cache` and byte-compiles
 `~/.local/lib/python/` at all three optimization levels.  The script refuses to run from the
 dotfiles directory or anywhere under it.
 
-Before writing any prose, including code comments and chat replies, read @COMMENT-STYLE.md
-and follow its rules.
+Before writing any prose, including code comments, commit messages, and chat replies, read
+@COMMENT-STYLE.md and follow its rules.
 
 ## Layout
 
