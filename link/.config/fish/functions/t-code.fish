@@ -6,7 +6,7 @@ function t-code --description 'clean and tar ~/code'
     clean code || return
     find code -type f \( -name '*.out' -o -name 'core' -o -name 'core.[[:digit:]]*' \) -delete || return
     t code || return
-    command xz --verbose -9 -e code.tar || return
+    command xz --verbose -9 --extreme code.tar || return
     mv code.tar.xz Downloads/ || return
     cd Downloads/ || return
     printf 'del code.tar.xz && exit\n'
