@@ -56,7 +56,9 @@ comment in the file, such as `# pylint: disable=...`.
 - **C and C++ headers.**  In `link/.local/include/`, `make` compiles each header as its own
   translation unit under a strict `-Werror` warning set.  Every recipe ignores errors, so
   `make` exits 0 even when a header fails, and only its output shows the failure.
-- **clang-tidy.**  `make lint` runs `clang-tidy` with the `.clang-tidy` in that directory.
+- **clang-tidy.**  `make lint` runs `clang-tidy` with the `.clang-tidy` in the repo root.  Run
+  it from within the repo, because `clang-tidy` does not find that file from
+  `~/.local/include/`.
   Its output is not clean, because some diagnostics are accepted, so judge only new ones.
   Fix the code rather than loosening flags.
 - The two `other/` subtrees have their own build and verify commands, which their sections
@@ -105,7 +107,7 @@ act on that one alone.
 ```sh
 make            # build
 make clean      # remove what the build wrote
-make lint       # run clang-tidy with the .clang-tidy in other/build-local
+make lint       # run clang-tidy with the .clang-tidy in the repo root
 make install    # install to $DESTDIR$PREFIX/bin (PREFIX defaults to /usr/local)
 make uninstall
 ```
