@@ -12,7 +12,10 @@ matches magick -colorspace Gray.
 
 An alpha channel is kept, since dropping it would expose the colors under transparent
 pixels.  EXIF is kept and an ICC profile is dropped, since an RGB profile does not describe
-a gray image.  The text chunks of a PNG are copied unchanged, and they include its XMP.
+a gray image.  The text chunks of a PNG are copied unchanged, and they include its XMP.  Each
+page of a TIFF keeps the tags that describe it, such as its artist and date, along with its
+XMP, IPTC, EXIF, and GPS data.  Pillow does not see EXIF or GPS data that a BigTIFF points to
+with a 64-bit directory offset, so those are lost.
 
 Every frame of a multi-frame image is converted, with its duration and the loop count kept.
 A multi-frame image in a format that Pillow cannot write more than one frame of is reported
@@ -67,6 +70,7 @@ from types import FrameType
 from typing import IO, Any
 
 from PIL import (
+    ExifTags,
     GifImagePlugin,
     Image,
     ImageFile,
@@ -74,6 +78,7 @@ from PIL import (
     JpegImagePlugin,
     PngImagePlugin,
     TiffImagePlugin,
+    TiffTags,
 )
 
 REC709 = (0.2126, 0.7152, 0.0722, 0)
@@ -89,6 +94,31 @@ ICC_TEXT_KEYS = (b"Raw profile type icc", b"Raw profile type icm")
 
 # The component IDs "R", "G", and "B" mark a JPEG stored as RGB rather than YCbCr.
 RGB_COMPONENT_IDS = [ord("R"), ord("G"), ord("B")]
+
+# The TIFF tags that describe an image rather than how it is stored.  Photoshop's own tag is
+# not one of them, since it can hold a color thumbnail and an ICC profile.
+TIFF_KEPT_TAGS = (
+    ExifTags.Base.DocumentName,
+    ExifTags.Base.ImageDescription,
+    ExifTags.Base.Make,
+    ExifTags.Base.Model,
+    ExifTags.Base.PageName,
+    ExifTags.Base.Software,
+    ExifTags.Base.DateTime,
+    ExifTags.Base.Artist,
+    ExifTags.Base.HostComputer,
+    ExifTags.Base.Copyright,
+    ExifTags.Base.XPTitle,
+    ExifTags.Base.XPComment,
+    ExifTags.Base.XPAuthor,
+    ExifTags.Base.XPKeywords,
+    ExifTags.Base.XPSubject,
+    TiffImagePlugin.XMP,
+    TiffImagePlugin.IPTC_NAA_CHUNK,
+)
+
+# The TIFF tags that hold the offset of a directory of more tags
+TIFF_SUB_IFDS = (ExifTags.IFD.Exif, ExifTags.IFD.GPSInfo)
 
 # The temporary files that exist now, which exit_on_signal removes
 temp_files: set[Path] = set()
@@ -292,6 +322,87 @@ def declare_bmp_alpha(path: Path) -> None:
                 + data[54:])
 
 
+def tiff_tags(im: TiffImagePlugin.TiffImageFile) -> TiffImagePlugin.ImageFileDirectory_v2:
+    """Return the tags that the gray version of the current page of im is saved with.
+
+    The raw bytes of each tag are copied, since the values Pillow decodes are not enough.  It
+    replaces any non-ASCII character of a string it writes, and it reads only the first number
+    of IPTC data that is stored as 32-bit integers, as ExifTool stores it.
+
+    Pillow cannot write an EXIF or GPS directory into a compressed TIFF, so the offset of each
+    is left 0 here for copy_sub_ifds to fill in.
+    """
+    tags = TiffImagePlugin.ImageFileDirectory_v2()
+    raw = im.tag_v2._tagdata  # pylint: disable=protected-access
+    for tag in TIFF_KEPT_TAGS:
+        if tag not in raw:
+            continue
+        if im.tag_v2.tagtype[tag] == TiffTags.ASCII:
+            tags.tagtype[tag] = TiffTags.ASCII
+            tags[tag] = raw[tag].removesuffix(b"\0")  # The writer adds one.
+        else:
+            tags.tagtype[tag] = TiffTags.BYTE
+            tags[tag] = raw[tag]
+    for tag in TIFF_SUB_IFDS:
+        if tag in im.tag_v2:
+            tags.tagtype[tag] = TiffTags.LONG
+            tags[tag] = 0
+    return tags
+
+
+def read_sub_ifd(f: IO[bytes], offset: int, group: int,
+                 prefix: bytes) -> TiffImagePlugin.ImageFileDirectory_v2:
+    """Return the directory at offset in TIFF file f, to be written in the byte order prefix.
+
+    The interoperability tag is dropped, since it is the offset of yet another directory, which
+    only names the color space.  Pillow decodes text as Latin-1 but encodes it as ASCII, with a
+    question mark for anything else, so text is handed back as the bytes it was read from.
+    """
+    f.seek(0)
+    header = f.read(8)
+    if header[2:4] in (b"+\0", b"\0+"):  # A BigTIFF has a longer header.
+        header += f.read(8)
+    found = TiffImagePlugin.ImageFileDirectory_v2(header, group=group)
+    f.seek(offset)
+    found.load(f)
+    kept = TiffImagePlugin.ImageFileDirectory_v2(prefix=prefix, group=group)
+    for tag, value in found.items():
+        if tag != ExifTags.IFD.Interop:
+            kept.tagtype[tag] = found.tagtype[tag]
+            kept[tag] = value.encode("latin-1") if isinstance(value, str) else value
+    return kept
+
+
+def copy_sub_ifds(src: Path, dst: Path) -> None:
+    """Copy the EXIF and GPS directories of each page of TIFF file src to the same page of dst.
+
+    Each one is appended to dst, and its offset replaces the 0 that tiff_tags left.
+    """
+    with Image.open(src) as im, open(src, "rb") as fin, open(dst, "r+b") as fout:
+        assert isinstance(im, TiffImagePlugin.TiffImageFile)
+        prefix = fout.read(2)
+        order = "<" if prefix == b"II" else ">"
+
+        def number(at: int, code: str) -> int:
+            fout.seek(at)
+            return int(struct.unpack(order + code, fout.read(struct.calcsize(code)))[0])
+
+        ifd = number(4, "I")
+        for _ in ImageSequence.Iterator(im):
+            entries_end = ifd + 2 + 12 * number(ifd, "H")
+            for entry in range(ifd + 2, entries_end, 12):
+                tag = number(entry, "H")
+                if tag in TIFF_SUB_IFDS:
+                    sub_ifd = read_sub_ifd(fin, im.tag_v2[tag], tag, prefix)
+                    end = fout.seek(0, os.SEEK_END)
+                    end += end % 2  # A directory starts on an even offset.
+                    fout.seek(end)
+                    fout.write(sub_ifd.tobytes(end))
+                    fout.seek(entry + 8)
+                    fout.write(struct.pack(order + "I", end))
+            ifd = number(entries_end, "I")
+
+
 def gray_frame(im: Image.Image) -> Image.Image:
     """Return the current frame of im in gray, keeping its alpha."""
     if im.mode in GRAY_MODES:
@@ -437,7 +548,11 @@ def gray_frames(im: Image.Image, src: Path) -> tuple[list[Image.Image], list[Any
         if alpha is not None:
             frame = frame.convert("RGBA")
             frame.putalpha(alpha)
-        grays.append(writable_gray(gray_frame(frame), im.format))
+        gray = writable_gray(gray_frame(frame), im.format)
+        if isinstance(im, TiffImagePlugin.TiffImageFile):
+            # Options given to save would put the first page's tags on every page.
+            gray.encoderinfo = {"tiffinfo": tiff_tags(im)}
+        grays.append(gray)
         durations.append(frame.info.get("duration"))
         if isinstance(im, GifImagePlugin.GifImageFile):
             disposals.append(im.disposal_method)
@@ -498,6 +613,8 @@ def to_gray(src: Path, dst: Path, max_pixels: int) -> None:
         grays[0].save(dst, format=im.format, **options)
         if im.format == "BMP" and grays[0].mode == "RGBA":
             declare_bmp_alpha(dst)
+        if im.format == "TIFF":
+            copy_sub_ifds(src, dst)
 
 
 def exit_on_signal(signum: int, _frame: FrameType | None) -> None:
