@@ -54,7 +54,7 @@ write the same output file, the later one is skipped.  An input whose name alrea
 
 __author__ = 'Steven Ward'
 __license__ = 'MPL-2.0'
-__version__ = '2026-11-19'
+__version__ = '2026-12-30'
 
 import argparse
 import contextlib
