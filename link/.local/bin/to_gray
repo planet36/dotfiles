@@ -54,6 +54,7 @@ __license__ = 'MPL-2.0'
 __version__ = '2026-11-19'
 
 import argparse
+import contextlib
 import os
 import shutil
 import signal
@@ -88,6 +89,9 @@ ICC_TEXT_KEYS = (b"Raw profile type icc", b"Raw profile type icm")
 
 # The component IDs "R", "G", and "B" mark a JPEG stored as RGB rather than YCbCr.
 RGB_COMPONENT_IDS = [ord("R"), ord("G"), ord("B")]
+
+# The temporary files that exist now, which exit_on_signal removes
+temp_files: set[Path] = set()
 
 
 def stores_y(im: JpegImagePlugin.JpegImageFile) -> bool:
@@ -497,8 +501,17 @@ def to_gray(src: Path, dst: Path, max_pixels: int) -> None:
 
 
 def exit_on_signal(signum: int, _frame: FrameType | None) -> None:
-    """Exit as a shell reports a signal, so that each finally block removes its temp file."""
-    sys.exit(128 + signum)
+    """Remove the temporary files, and let the signal end the process.
+
+    An exception raised here, SystemExit included, can be lost.  Python discards one that
+    comes up inside a destructor or a weakref callback, which an import runs, and the
+    conversion would then carry on as if no signal had come.
+    """
+    for tmp in tuple(temp_files):
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+    signal.signal(signum, signal.SIG_DFL)
+    signal.raise_signal(signum)
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
@@ -538,6 +551,7 @@ def write_gray(img: str, out: Path, args: argparse.Namespace, umask: int) -> boo
     try:
         fd, name = tempfile.mkstemp(suffix=src.suffix, prefix=".to_gray.", dir=out.parent)
         tmp = Path(name)
+        temp_files.add(tmp)
         os.close(fd)
         to_gray(src, tmp, args.max_pixels)
         st = src.stat()
@@ -545,7 +559,6 @@ def write_gray(img: str, out: Path, args: argparse.Namespace, umask: int) -> boo
         if args.preserve_mtime:
             os.utime(tmp, ns=(tmp.stat().st_atime_ns, st.st_mtime_ns))
         tmp.replace(out)
-        tmp = None
         return True
     except (OSError, ValueError) as e:
         print(f"{img}: {e}", file=sys.stderr)
@@ -558,12 +571,16 @@ def write_gray(img: str, out: Path, args: argparse.Namespace, umask: int) -> boo
     finally:
         if tmp is not None:
             tmp.unlink(missing_ok=True)
+            temp_files.discard(tmp)
 
 
 def main(argv: list[str] | None = None) -> int | None:
     """Convert each image named on the command line, and return the exit status."""
-    signal.signal(signal.SIGHUP, exit_on_signal)
-    signal.signal(signal.SIGTERM, exit_on_signal)
+    # A signal that the caller had ignored stays ignored, as nohup needs of SIGHUP and a shell
+    # needs of SIGINT for a background job.
+    for sig in (signal.SIGHUP, signal.SIGINT, signal.SIGTERM):
+        if signal.getsignal(sig) != signal.SIG_IGN:
+            signal.signal(sig, exit_on_signal)
     args = parse_args(argv)
 
     # Pillow's own limit applies when a file is opened, which would stop a gray image from
@@ -616,7 +633,4 @@ def main(argv: list[str] | None = None) -> int | None:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except KeyboardInterrupt:
-        sys.exit(128 + signal.SIGINT)
+    sys.exit(main())
