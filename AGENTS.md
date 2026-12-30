@@ -21,6 +21,7 @@ Before writing any prose, including code comments, commit messages, and chat rep
   into `~/.local/src/` and builds the buildable ones.  None of them is this repo's own source.
 - `other/generate-src/` holds source-file generators, and `other/build-local/` holds small C
   and C++ utilities and daemons.  Each has its own section below.
+- `other/tests/` holds tests of the headers, each in a directory named after its header.
 
 ## The environment coupling
 
@@ -42,11 +43,11 @@ everywhere it is consumed, but only on a machine where the dotfiles are installe
 The generated headers and modules under `link/.local/` come from `other/generate-src`.
 Regenerate them there rather than editing the output by hand.
 
-## Verifying changes (there is no test suite)
+## Verifying changes
 
-Each language has its own checks, run with globally installed tools.  The Python and shell
-checks use no project config, so don't add one.  Suppress a false positive with an inline
-comment in the file, such as `# pylint: disable=...`.
+Most of the code has no tests, so each language has its own checks, run with globally
+installed tools.  The Python and shell checks use no project config, so don't add one.
+Suppress a false positive with an inline comment in the file, such as `# pylint: disable=...`.
 
 - **Python.**  A change to a script or a module in `lib/python/` is clean when `ruff check`,
   `mypy --ignore-missing-imports`, and `pylint` all pass on the changed files and the script
@@ -61,8 +62,12 @@ comment in the file, such as `# pylint: disable=...`.
   `~/.local/include/`.
   Its output is not clean, because some diagnostics are accepted, so judge only new ones.
   Fix the code rather than loosening flags.
-- The two `other/` subtrees have their own build and verify commands, which their sections
-  below give.
+- **Tests.**  After a change to a header that has a directory in `other/tests/`, run
+  `make check` in that directory.  A failure makes `make` exit nonzero.  The tests include the
+  installed header in `~/.local/include/`, so they check a change only where that is a symlink
+  into this repo.
+- `other/build-local/` and `other/generate-src/` have their own build and verify commands,
+  which their sections below give.
 
 The `/review` (C/C++) and `/review-py` (Python) skills wrap these checks into a structured
 review.
