@@ -1,0 +1,304 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: Steven Ward
+# SPDX-License-Identifier: MPL-2.0
+
+'''Generate a random star field like the menu background of a 1996 Microsoft CD.
+
+The image is built from these parameters, each a fraction of full scale.
+
+1. Each pixel is a star with probability DENSITY, independently of every other pixel.
+2. A star's brightness above the background is exponentially distributed with mean
+   BRIGHTNESS and is clipped at full white.
+3. A star's color channels are offset by the constant CAST, a faint mauve by default, and
+   each channel then gets independent Gaussian noise with standard deviation TINT.
+4. Every other pixel is the gray level BACKGROUND.
+
+When LEVELS is not 0, a star's brightness is rounded to the nearest of LEVELS evenly spaced
+gray levels (the lowest of them being the sky), and a dim star rounds up to the first level
+above the sky.  Step 3 then runs once per palette entry instead of once per star.  Each level
+gets as many palette entries as fit in 256 colors, and each star picks one of its level's
+entries at random.  The output is a paletted PNG, which is several times smaller than a
+full-color one, and the original was built the same way with 16 levels.
+
+The defaults are fitted to the original, a 640x440 image that likely came from the MSN Premier
+Membership CD, where it is sampler/controls/main.bmp.  About 4.1% of its pixels are stars,
+placed independently at random, on a background of (3, 3, 3).  Their brightness above the
+background follows an exponential closely, with a mean of about 0.17.  A power law, which an
+astronomer might expect, fits it badly.
+
+The stars in the original have a mean color offset of about (+1.2, -1.9, +0.7) levels out of
+255, which is why CAST is not zero.  With symmetric noise alone, green would be the strongest
+channel in about a third of the stars, but it is in only 9% of the original's.
+'''
+
+__author__ = 'Steven Ward'
+__version__ = '2026-12-30'
+__license__ = 'MPL-2.0'
+
+import argparse
+import sys
+from typing import NoReturn
+
+import numpy as np
+from PIL import Image
+
+
+def star_colors(rng: np.random.Generator, value: np.ndarray, cast: tuple[float, float, float],
+                tint: float, background: float) -> np.ndarray:
+    '''Return an RGB row for each star brightness in value, from 0 (the sky) to 1.'''
+
+    level = background + value * (1.0 - background)
+    color = level[:, np.newaxis] + np.array(cast) + rng.normal(0.0, tint, (value.size, 3))
+
+    # Without the lower bound, noise would make some dim stars darker than the sky.
+    return np.clip(color, background, 1.0)
+
+
+def to_bytes(a: np.ndarray) -> np.ndarray:
+    '''Return the fractions in a as 8-bit values.'''
+    return np.rint(a * 255).astype(np.uint8)
+
+
+def generate_image(rng: np.random.Generator, width: int, height: int, *, density: float,
+                   brightness: float, cast: tuple[float, float, float], tint: float,
+                   background: float, levels: int) -> Image.Image:
+    '''Return a star field built as the module docstring describes.'''
+
+    # The order of the random draws determines the image that a seed produces.
+    is_star = rng.random((height, width)) < density
+    n = np.count_nonzero(is_star)
+
+    value = np.minimum(rng.exponential(brightness, n), 1.0)
+
+    if levels == 0:
+        img = np.full((height, width, 3), to_bytes(np.array(background)))
+        img[is_star] = to_bytes(star_colors(rng, value, cast, tint, background))
+        return Image.fromarray(img, 'RGB')
+
+    steps = levels - 1
+    variants = 255 // steps
+
+    step = np.clip(np.rint(value * steps), 1, steps).astype(int)
+
+    # Entry 0 is the sky, and the entries for step s start at 1 + (s - 1) * variants.
+    palette_value = np.repeat(np.arange(1, levels) / steps, variants)
+    palette = np.vstack([np.full(3, background),
+                         star_colors(rng, palette_value, cast, tint, background)])
+
+    indices = np.zeros((height, width), dtype=np.uint8)
+    indices[is_star] = 1 + (step - 1) * variants + rng.integers(0, variants, n)
+
+    im = Image.fromarray(indices, 'P')
+    im.putpalette(to_bytes(palette).ravel().tolist())
+    return im
+
+
+def fraction(s: str) -> float:
+    '''Parse a fraction of full scale, from 0 to 1.'''
+
+    x = float(s)
+    if not 0 <= x <= 1:
+        raise argparse.ArgumentTypeError(f'must be from 0 to 1: {s}')
+    return x
+
+
+def positive_int(s: str) -> int:
+    '''Parse a positive integer.'''
+
+    n = int(s)
+    if n < 1:
+        raise argparse.ArgumentTypeError(f'must be positive: {s}')
+    return n
+
+
+def nonnegative_int(s: str) -> int:
+    '''Parse an integer that is 0 or more.'''
+
+    n = int(s)
+    if n < 0:
+        raise argparse.ArgumentTypeError(f'must not be negative: {s}')
+    return n
+
+
+def levels_count(s: str) -> int:
+    '''Parse a number of gray levels, which is 0 or from 2 to 256.'''
+
+    n = int(s)
+    if n != 0 and not 2 <= n <= 256:
+        raise argparse.ArgumentTypeError(f'must be 0 or from 2 to 256: {s}')
+    return n
+
+
+def color_offset(s: str) -> tuple[float, float, float]:
+    '''Parse an R,G,B offset whose components are each from -1 to 1.'''
+
+    cast = tuple(float(c) for c in s.split(','))
+    if len(cast) != 3:
+        raise argparse.ArgumentTypeError(f'must have 3 components: {s}')
+    if not all(-1 <= c <= 1 for c in cast):
+        raise argparse.ArgumentTypeError(f'each component must be from -1 to 1: {s}')
+    (r, g, b) = cast
+    return (r, g, b)
+
+
+def main(argv: list[str] | None = None) -> int:
+    '''Parse the command line and write one star field per output file.'''
+
+    import io
+    import signal
+    from pathlib import Path
+    from types import FrameType
+
+    if argv is None:
+        argv = sys.argv
+
+    def signal_handler(signal_num: int, execution_frame: FrameType | None) -> NoReturn:
+        print()
+        sys.exit(128 + signal_num)
+
+    signal.signal(signal.SIGINT, signal_handler)
+    signal.signal(signal.SIGTERM, signal_handler)
+
+    class Parser(argparse.ArgumentParser):
+        def error(self, message: str) -> NoReturn:
+            print(f'Error: {message}', file=sys.stderr)
+            print(f"Try '{self.prog} --help' for more information.", file=sys.stderr)
+            sys.exit(1)
+
+    parser = Parser(
+        prog=Path(argv[0]).name,
+        usage='%(prog)s [OPTION]... OUT_IMG...',
+        add_help=False,
+        formatter_class=lambda prog: argparse.RawDescriptionHelpFormatter(
+            prog, max_help_position=4),
+        description='''\
+Generate a random star field like the menu background of a 1996 Microsoft CD, and save it in
+each OUT_IMG.  Each OUT_IMG gets a different star field.  The images tile seamlessly.  View
+them at 100% zoom, because shrinking an image dims its single-pixel stars.
+
+BRIGHTNESS, DENSITY, BACKGROUND, and TINT are fractions of full scale, from 0 to 1.  Each of
+R, G, and B is a fraction of full scale from -1 to 1.''')
+
+    parser.add_argument('-V', '--version', action='version',
+                        version=f'%(prog)s {__version__}\nWritten by {__author__}',
+                        help='Print the version information, then exit.')
+    parser.add_argument('-h', '--help', action='help', help='Print this message, then exit.')
+    parser.add_argument('-v', '--verbose', action='store_true', help='Print diagnostics.')
+    parser.add_argument('-b', '--brightness', type=fraction, default=0.17,
+                        help='Specify the mean brightness of a star above the background.'
+                        '  (Default: %(default)s)')
+
+    # A string default goes through the type function, so the help shows it as typed.
+    parser.add_argument('-c', '--cast', type=color_offset, default='0.005,-0.008,0.003',
+                        metavar='R,G,B',
+                        help='Specify the offset added to each color channel of every star.'
+                        '  (Default: %(default)s)')
+    parser.add_argument('-d', '--density', type=fraction, default=0.041,
+                        help='Specify the probability that a pixel is a star.'
+                        '  (Default: %(default)s)')
+    parser.add_argument('-f', '--force', action='store_true',
+                        help='Force overwriting OUT_IMG if it exists.')
+    parser.add_argument('-g', '--background', type=fraction, default=0.012,
+                        help='Specify the gray level of the sky.  (Default: %(default)s)')
+    parser.add_argument('-l', '--levels', type=levels_count, default=16,
+                        help='Round star brightness to LEVELS gray levels and write a paletted'
+                        ' PNG, which is several times smaller.  Use 0 for full color.'
+                        '  (Default: %(default)s)')
+    parser.add_argument('-s', '--seed', type=nonnegative_int,
+                        help='Specify a seed for the random generator, which makes the output'
+                        ' repeatable.')
+    parser.add_argument('-t', '--tint', type=fraction, default=0.012,
+                        help='Specify the standard deviation of the color noise in each'
+                        ' channel of a star.  (Default: %(default)s)')
+    parser.add_argument('-x', '--width', type=positive_int, default=1920,
+                        help='Specify the width (in pixels) of the output image.'
+                        '  (Default: %(default)s)')
+    parser.add_argument('-y', '--height', type=positive_int, default=1080,
+                        help='Specify the height (in pixels) of the output image.'
+                        '  (Default: %(default)s)')
+
+    # REMAINDER stops option parsing at the first OUT_IMG, as POSIX getopt does, so a later
+    # "-f" is a file name.  nargs='+' would read options anywhere on the line instead.
+    # REMAINDER also keeps a "--" that comes before the first OUT_IMG, so it is dropped below.
+    parser.add_argument('out_img', nargs=argparse.REMAINDER, metavar='OUT_IMG')
+
+    args = parser.parse_args(argv[1:])
+
+    if args.out_img[:1] == ['--']:
+        del args.out_img[0]
+
+    if not args.out_img:
+        parser.error('Must give at least 1 output image file name')
+
+    if args.verbose:
+        for (name, value) in vars(args).items():
+            print(f'# {name}={value}', file=sys.stderr)
+
+    # Check every path before writing any, so that a collision or a file Pillow cannot write
+    # leaves nothing half done.  A trial save in memory catches what the extension alone does
+    # not, such as JPEG's lack of a paletted mode or WebP's size limit.  The mode must match
+    # what generate_image returns.
+    mode = 'RGB' if args.levels == 0 else 'P'
+    checked_formats = set()
+    resolved_paths = set()
+
+    # Path drops a trailing "/" or "/.", which would turn "b.png/", the name of a directory,
+    # into the file name "b.png".  Such a name does not end with the name Path gives it.
+    for arg in args.out_img:
+        if not arg.endswith(Path(arg).name):
+            parser.error(f'Not a file name: {arg}')
+
+    paths = [Path(arg) for arg in args.out_img]
+
+    for path in paths:
+        if path.is_dir():
+            parser.error(f'Is a directory: {path}')
+
+        if not path.parent.is_dir():
+            parser.error(f'No such directory: {path.parent}')
+
+        # exists() follows a symlink, so it reports a dangling one as missing, and the save
+        # would then create the link's target.
+        if not args.force and (path.exists() or path.is_symlink()):
+            parser.error(f'Path already exists: {path}')
+
+        # A later image would overwrite an earlier one with the same file, even without -f.
+        # Resolving catches one file named two ways, such as "d.png" and "./d.png".
+        resolved = path.resolve()
+        if resolved in resolved_paths:
+            parser.error(f'Path given more than once: {path}')
+        resolved_paths.add(resolved)
+
+        # Pillow picks the format by the same rule when it saves.
+        fmt = Image.registered_extensions().get(path.suffix.lower())
+        if fmt is None:
+            parser.error(f'Unknown file extension: {path}')
+        if fmt not in Image.SAVE:
+            parser.error(f'Pillow cannot write {fmt} files: {path}')
+
+        if fmt not in checked_formats:
+            # Pillow raises several exception types here, such as OverflowError for a GIF
+            # that is too wide.
+            try:
+                Image.new(mode, (args.width, args.height)).save(io.BytesIO(), format=fmt,
+                                                                optimize=True)
+            except Exception as err:  # noqa: BLE001  # pylint: disable=broad-exception-caught
+                parser.error(f'Cannot write {path} as {fmt}: {err}')
+            checked_formats.add(fmt)
+
+    rng = np.random.default_rng(args.seed)
+
+    for path in paths:
+        try:
+            im = generate_image(rng, args.width, args.height, density=args.density,
+                                brightness=args.brightness, cast=args.cast, tint=args.tint,
+                                background=args.background, levels=args.levels)
+            im.save(path, optimize=True)
+        except (ValueError, OSError, MemoryError) as err:
+            parser.error(str(err))
+
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
