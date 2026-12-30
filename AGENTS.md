@@ -21,7 +21,8 @@ Before writing any prose, including code comments, commit messages, and chat rep
   into `~/.local/src/` and builds the buildable ones.  None of them is this repo's own source.
 - `other/generate-src/` holds source-file generators, and `other/build-local/` holds small C
   and C++ utilities and daemons.  Each has its own section below.
-- `other/tests/` holds tests of the headers, each in a directory named after its header.
+- `other/tests/` holds tests of some headers and scripts, each in a directory named after the
+  header or script it tests.
 
 ## The environment coupling
 
@@ -62,10 +63,10 @@ Suppress a false positive with an inline comment in the file, such as `# pylint:
   `~/.local/include/`.
   Its output is not clean, because some diagnostics are accepted, so judge only new ones.
   Fix the code rather than loosening flags.
-- **Tests.**  After a change to a header that has a directory in `other/tests/`, run
-  `make check` in that directory.  A failure makes `make` exit nonzero.  The tests include the
-  installed header in `~/.local/include/`, so they check a change only where that is a symlink
-  into this repo.
+- **Tests.**  After a change to a header or script that has a directory in `other/tests/`, run
+  `make check` in that directory.  A failure makes `make` exit nonzero.  The tests use the
+  installed header in `~/.local/include/` or the script found on `PATH`, so they check a change
+  only where that is a symlink into this repo.
 - `other/build-local/` and `other/generate-src/` have their own build and verify commands,
   which their sections below give.
 
